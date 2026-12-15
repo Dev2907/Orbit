@@ -1,0 +1,78 @@
+<div class="top-bar">
+  <time class="date-label" [attr.datetime]="isoDate">
+    <span class="date-full">{{ fullDate }}</span>
+    <span class="date-compact">{{ compactDate }}</span>
+    <span class="date-short">{{ shortDate }}</span>
+  </time>
+
+  <div class="top-bar-actions">
+    <div class="search-box" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10.8" cy="10.8" r="6.8" />
+        <path d="m16 16 4.2 4.2" />
+      </svg>
+      <label class="visually-hidden" for="orbit-global-search">Search anything</label>
+      <input
+        id="orbit-global-search"
+        type="search"
+        placeholder="Search anything"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="popover-anchor">
+      <button
+        class="new-button"
+        type="button"
+        aria-haspopup="true"
+        aria-controls="orbit-create-menu"
+        [attr.aria-expanded]="openPopover() === 'new'"
+        (click)="togglePopover('new')"
+      >
+        <svg class="plus-icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M10 4v12M4 10h12" />
+        </svg>
+        <span>New</span>
+        <svg class="chevron-icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="m5 7.5 5 5 5-5" />
+        </svg>
+      </button>
+
+      @if (openPopover() === 'new') {
+        <div class="popover create-menu" id="orbit-create-menu" aria-label="Create new">
+          <button type="button" class="menu-item" disabled>
+            <span class="menu-item-icon task-icon" aria-hidden="true">✓</span>
+            <span>New task</span>
+          </button>
+          <button type="button" class="menu-item" disabled>
+            <span class="menu-item-icon event-icon" aria-hidden="true">◷</span>
+            <span>New event</span>
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="popover-anchor notification-anchor">
+      <button
+        class="notification-button"
+        type="button"
+        aria-label="Notifications"
+        aria-haspopup="true"
+        aria-controls="orbit-notifications"
+        [attr.aria-expanded]="openPopover() === 'notifications'"
+        (click)="togglePopover('notifications')"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+        </svg>
+      </button>
+
+      @if (openPopover() === 'notifications') {
+        <section class="popover notification-panel" id="orbit-notifications" aria-label="Notifications">
+          <h2>Notifications</h2>
+          <p>You're all caught up.</p>
+        </section>
+      }
+    </div>
+  </div>
+</div>
