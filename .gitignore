@@ -1,0 +1,12 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Generated artifacts and local archives
+*.zip
+*.log
+
+# Common editor and operating system files
+.DS_Store
+Thumbs.db
