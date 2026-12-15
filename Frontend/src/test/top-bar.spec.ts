@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { TopBar } from './top-bar';
+import { TopBar } from '../app/layout/top-bar/top-bar';
 
 describe('TopBar', () => {
   beforeEach(async () => {

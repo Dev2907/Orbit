@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Sidebar } from './sidebar';
+import { Sidebar } from '../app/layout/sidebar/sidebar';
 
 describe('Sidebar', () => {
   beforeEach(async () => {

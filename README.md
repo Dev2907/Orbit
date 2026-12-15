@@ -51,12 +51,6 @@ cd Backend
 
 Flyway applies the database migrations when the backend starts. Hibernate validates the schema. The backend's current database connection settings are in `Backend/src/main/resources/application.properties`.
 
-Run backend tests with:
-
-```bash
-./mvnw test
-```
-
 ### 3. Start the frontend
 
 In another terminal:
@@ -68,6 +62,33 @@ npm start
 ```
 
 Angular serves the frontend at `http://localhost:4200` by default.
+
+## Tests
+
+Run these commands from the repository root; you do not need to change into either project folder.
+
+Test files are kept with their respective projects:
+
+- **Frontend:** `Frontend/src/test/` (`*.spec.ts`), using Angular's Vitest setup.
+- **Backend:** `Backend/src/test/java/`, using JUnit and Spring Boot's test support. Backend tests need PostgreSQL running with the settings in `Backend/src/main/resources/application.properties`.
+
+Run only the frontend tests:
+
+```bash
+npm --prefix Frontend test -- --watch=false
+```
+
+Run only the backend tests:
+
+```bash
+./Backend/mvnw -f Backend/pom.xml test
+```
+
+Run both suites in sequence:
+
+```bash
+npm --prefix Frontend test -- --watch=false && ./Backend/mvnw -f Backend/pom.xml test
+```
 
 ## Development status
 
