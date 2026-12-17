@@ -7,6 +7,7 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { getApiErrorResponse, SignupApiService } from './signup-api.service';
 
 type SignupField = 'email' | 'username' | 'password' | 'acceptedTerms';
@@ -18,7 +19,7 @@ const passwordsMatch: ValidatorFn = (control: AbstractControl): ValidationErrors
 };
 
 @Component({
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   selector: 'orbit-signup-page',
   styleUrl: './signup-page.css',
   templateUrl: './signup-page.html',

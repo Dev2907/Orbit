@@ -311,7 +311,9 @@
   text-align: center;
 }
 
-.signin-note span { color: #63adf5; font-weight: 600; }
+.signin-note a { color: #63adf5; font-weight: 600; text-decoration: none; }
+.signin-note a:hover { color: #85c2ff; text-decoration: underline; }
+.signin-note a:focus-visible { border-radius: 3px; outline: 2px solid #63adf5; outline-offset: 3px; }
 .privacy-note { margin-top: 22px; }
 
 .form-notice {

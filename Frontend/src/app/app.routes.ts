@@ -3,6 +3,10 @@ import { WorkspaceShell } from './layout/workspace-shell/workspace-shell';
 
 export const routes: Routes = [
   {
+    path: 'signin',
+    loadComponent: () => import('./auth/signin/signin-page').then((m) => m.SigninPage),
+  },
+  {
     path: 'signup',
     loadComponent: () => import('./auth/signup/signup-page').then((m) => m.SignupPage),
   },
