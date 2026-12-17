@@ -1,10 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { routes } from '../app/app.routes';
 import { TopBar } from '../app/layout/top-bar/top-bar';
 
 describe('TopBar', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TopBar],
+      providers: [provideRouter(routes)],
     }).compileComponents();
   });
 
@@ -17,18 +20,18 @@ describe('TopBar', () => {
     expect(date.dateTime).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('shows the planned task and event actions as unavailable', () => {
+  it('links to task creation and keeps event creation unavailable', () => {
     const fixture = TestBed.createComponent(TopBar);
     fixture.detectChanges();
 
     (fixture.nativeElement.querySelector('.new-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const menuItems = fixture.nativeElement.querySelectorAll(
-      '.menu-item',
-    ) as NodeListOf<HTMLButtonElement>;
+    const menuItems = fixture.nativeElement.querySelectorAll('.menu-item') as NodeListOf<HTMLElement>;
     expect(menuItems).toHaveLength(2);
-    expect(Array.from(menuItems).every((item) => item.disabled)).toBe(true);
+    expect(menuItems[0].tagName).toBe('A');
+    expect(menuItems[0].getAttribute('href')).toBe('/tasks/new');
+    expect((menuItems[1] as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('opens and closes the notification panel', () => {

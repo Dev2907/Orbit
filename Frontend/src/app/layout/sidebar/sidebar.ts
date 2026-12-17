@@ -1,21 +1,28 @@
-import { Component, HostListener, input, output, signal } from '@angular/core';
+import { Component, HostListener, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 
-export type SidebarSection = 'Calendar' | 'Agenda' | 'Tasks';
+function isCreateRoute(url: string): boolean {
+  return /^\/(tasks|events)\/new\/?$/.test(url.split(/[?#]/)[0]);
+}
 
 @Component({
+  imports: [RouterLink, RouterLinkActive],
   selector: 'orbit-sidebar',
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.css',
 })
 export class Sidebar {
-  readonly activeSection = input.required<SidebarSection>();
-  readonly sectionSelected = output<SidebarSection>();
+  private readonly router = inject(Router);
   protected readonly mobileMenuOpen = signal(false);
-
-  protected selectSection(section: SidebarSection): void {
-    this.sectionSelected.emit(section);
-    this.mobileMenuOpen.set(false);
-  }
+  protected readonly tasksRouteActive = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => isCreateRoute(event.urlAfterRedirects)),
+    ),
+    { initialValue: isCreateRoute(this.router.url) },
+  );
 
   protected toggleMobileMenu(): void {
     this.mobileMenuOpen.update((open) => !open);

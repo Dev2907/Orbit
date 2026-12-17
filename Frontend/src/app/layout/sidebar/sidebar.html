@@ -35,25 +35,27 @@
   <div class="sidebar-content">
     <nav class="space-nav" aria-label="Your space">
       <h2 class="section-label">Your space</h2>
-      <button
+      <a
         class="nav-item"
-        type="button"
-        [class.nav-item-active]="activeSection() === 'Calendar'"
-        [attr.aria-current]="activeSection() === 'Calendar' ? 'page' : null"
-        (click)="selectSection('Calendar')"
+        routerLink="/calendar"
+        routerLinkActive="nav-item-active"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="closeMobileMenu()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="8.25" />
           <path d="M12 7.5v5l3.25 2" />
         </svg>
         <span>Calendar</span>
-      </button>
-      <button
+      </a>
+      <a
         class="nav-item"
-        type="button"
-        [class.nav-item-active]="activeSection() === 'Agenda'"
-        [attr.aria-current]="activeSection() === 'Agenda' ? 'page' : null"
-        (click)="selectSection('Agenda')"
+        routerLink="/agenda"
+        routerLinkActive="nav-item-active"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="closeMobileMenu()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M8 6h12M8 12h12M8 18h12" />
@@ -62,19 +64,17 @@
           <circle cx="4" cy="18" r=".75" />
         </svg>
         <span>Agenda</span>
-      </button>
-      <button
-        class="nav-item"
-        type="button"
-        [class.nav-item-active]="activeSection() === 'Tasks'"
-        [attr.aria-current]="activeSection() === 'Tasks' ? 'page' : null"
-        (click)="selectSection('Tasks')"
+      </a>
+      <div
+        class="nav-item tasks-indicator"
+        [class.nav-item-active]="tasksRouteActive()"
+        [attr.aria-current]="tasksRouteActive() ? 'page' : null"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m5 12.5 4.25 4.25L19 7" />
         </svg>
         <span>Tasks</span>
-      </button>
+      </div>
     </nav>
   </div>
 

@@ -92,12 +92,15 @@
   font-weight: 500;
   text-align: left;
   transition: background-color 120ms ease, color 120ms ease;
+  text-decoration: none;
 }
 
 .nav-item:hover {
   background: #121a27;
   color: var(--sidebar-bright);
 }
+
+.tasks-indicator { cursor: default; }
 
 .nav-item:focus-visible,
 .menu-toggle:focus-visible,

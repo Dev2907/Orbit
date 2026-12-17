@@ -1,56 +1,62 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { Sidebar } from '../app/layout/sidebar/sidebar';
+import { routes } from '../app/app.routes';
 
 describe('Sidebar', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Sidebar],
+      providers: [provideRouter(routes)],
     }).compileComponents();
   });
 
-  it('selects the clicked section', async () => {
+  it('uses route links for Calendar and Agenda', async () => {
     const fixture = TestBed.createComponent(Sidebar);
-    fixture.componentRef.setInput('activeSection', 'Calendar');
-    fixture.componentInstance.sectionSelected.subscribe((section) =>
-      fixture.componentRef.setInput('activeSection', section),
-    );
+    await TestBed.inject(Router).navigateByUrl('/calendar');
+    await fixture.whenStable();
     fixture.detectChanges();
 
-    const activeButton = fixture.nativeElement.querySelector(
-      'button[aria-current="page"]',
-    ) as HTMLButtonElement;
-    expect(activeButton.textContent).toContain('Calendar');
+    const calendarLink = fixture.nativeElement.querySelector('a[href="/calendar"]') as HTMLAnchorElement;
+    const agendaLink = fixture.nativeElement.querySelector('a[href="/agenda"]') as HTMLAnchorElement;
+    expect(calendarLink.classList.contains('nav-item-active')).toBe(true);
+    expect(calendarLink.getAttribute('aria-current')).toBe('page');
 
-    const navButtons = fixture.nativeElement.querySelectorAll(
-      'nav button',
-    ) as NodeListOf<HTMLButtonElement>;
-    const agendaButton = Array.from(navButtons).find((button: HTMLButtonElement) =>
-      button.textContent?.includes('Agenda'),
-    ) as HTMLButtonElement;
-    agendaButton.click();
+    agendaLink.click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(agendaButton.getAttribute('aria-current')).toBe('page');
-    expect(fixture.nativeElement.querySelector('.sidebar-open')).toBeNull();
+    expect(agendaLink.classList.contains('nav-item-active')).toBe(true);
+    expect(agendaLink.getAttribute('aria-current')).toBe('page');
+    expect(calendarLink.classList.contains('nav-item-active')).toBe(false);
+  });
+
+  it('marks Tasks as a non-interactive indicator on task creation routes', async () => {
+    const fixture = TestBed.createComponent(Sidebar);
+    await TestBed.inject(Router).navigateByUrl('/tasks/new');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const tasksIndicator = fixture.nativeElement.querySelector('.tasks-indicator') as HTMLElement;
+    expect(tasksIndicator.tagName).not.toBe('BUTTON');
+    expect(tasksIndicator.tagName).not.toBe('A');
+    expect(tasksIndicator.getAttribute('aria-current')).toBe('page');
+    expect(tasksIndicator.classList.contains('nav-item-active')).toBe(true);
   });
 
   it('opens and closes the mobile navigation drawer', () => {
     const fixture = TestBed.createComponent(Sidebar);
-    fixture.componentRef.setInput('activeSection', 'Calendar');
     fixture.detectChanges();
 
-    const menuButton = fixture.nativeElement.querySelector(
-      '.menu-toggle',
-    ) as HTMLButtonElement;
+    const menuButton = fixture.nativeElement.querySelector('.menu-toggle') as HTMLButtonElement;
     menuButton.click();
     fixture.detectChanges();
 
     expect(menuButton.getAttribute('aria-expanded')).toBe('true');
     expect(fixture.nativeElement.querySelector('.sidebar-open')).toBeTruthy();
 
-    const backdrop = fixture.nativeElement.querySelector(
-      '.backdrop',
-    ) as HTMLButtonElement;
+    const backdrop = fixture.nativeElement.querySelector('.backdrop') as HTMLButtonElement;
     backdrop.click();
     fixture.detectChanges();
 

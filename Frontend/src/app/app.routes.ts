@@ -1,3 +1,18 @@
 import { Routes } from '@angular/router';
 
-export const routes: Routes = [];
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'calendar' },
+  {
+    path: 'calendar',
+    loadComponent: () => import('./calendar/calendar-page').then((m) => m.CalendarPage),
+  },
+  {
+    path: 'agenda',
+    loadComponent: () => import('./agenda/agenda-page').then((m) => m.AgendaPage),
+  },
+  {
+    path: 'tasks/new',
+    loadComponent: () => import('./tasks/create-task/create-task').then((m) => m.CreateTaskPage),
+  },
+  { path: '**', redirectTo: 'calendar' },
+];

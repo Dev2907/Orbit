@@ -1,8 +1,10 @@
 import { Component, ElementRef, HostListener, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 type OpenPopover = 'new' | 'notifications' | null;
 
 @Component({
+  imports: [RouterLink],
   selector: 'orbit-top-bar',
   templateUrl: './top-bar.html',
   styleUrl: './top-bar.css',
