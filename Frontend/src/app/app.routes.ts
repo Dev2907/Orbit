@@ -1,18 +1,29 @@
 import { Routes } from '@angular/router';
+import { WorkspaceShell } from './layout/workspace-shell/workspace-shell';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'calendar' },
   {
-    path: 'calendar',
-    loadComponent: () => import('./calendar/calendar-page').then((m) => m.CalendarPage),
+    path: 'signup',
+    loadComponent: () => import('./auth/signup/signup-page').then((m) => m.SignupPage),
   },
   {
-    path: 'agenda',
-    loadComponent: () => import('./agenda/agenda-page').then((m) => m.AgendaPage),
+    path: '',
+    component: WorkspaceShell,
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'calendar' },
+      {
+        path: 'calendar',
+        loadComponent: () => import('./calendar/calendar-page').then((m) => m.CalendarPage),
+      },
+      {
+        path: 'agenda',
+        loadComponent: () => import('./agenda/agenda-page').then((m) => m.AgendaPage),
+      },
+      {
+        path: 'tasks/new',
+        loadComponent: () => import('./tasks/create-task/create-task').then((m) => m.CreateTaskPage),
+      },
+      { path: '**', redirectTo: 'calendar' },
+    ],
   },
-  {
-    path: 'tasks/new',
-    loadComponent: () => import('./tasks/create-task/create-task').then((m) => m.CreateTaskPage),
-  },
-  { path: '**', redirectTo: 'calendar' },
 ];

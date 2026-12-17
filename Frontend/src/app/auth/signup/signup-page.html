@@ -1,0 +1,149 @@
+<main class="auth-page">
+  <section class="brand-panel" aria-label="About Orbit">
+    <div class="brand" aria-label="Orbit">
+      <span class="brand-mark" aria-hidden="true">O</span>
+      <span class="brand-name">orbit</span>
+    </div>
+
+    <div class="brand-copy">
+      <p class="eyebrow">YOUR SPACE, IN FOCUS</p>
+      <h1>Make room for<br />what matters.</h1>
+      <p class="brand-description">
+        Keep tasks, events and deadlines together, so the next important thing is easy to find.
+      </p>
+    </div>
+
+    <section class="feature-card" aria-label="Orbit features">
+      <p class="feature-eyebrow">A SIMPLE WAY TO STAY AHEAD</p>
+      <h2>One place for what’s next</h2>
+
+      <div class="feature-grid">
+        <article class="feature-tile">
+          <span class="feature-icon task-icon" aria-hidden="true">✓</span>
+          <h3>Tasks</h3>
+          <p>Keep next actions clear.</p>
+        </article>
+        <article class="feature-tile">
+          <span class="feature-icon event-icon" aria-hidden="true">◷</span>
+          <h3>Events</h3>
+          <p>See what’s coming up.</p>
+        </article>
+        <article class="feature-tile">
+          <span class="feature-icon reminder-icon" aria-hidden="true">!</span>
+          <h3>Reminders</h3>
+          <p>Get notified in time.</p>
+        </article>
+      </div>
+    </section>
+  </section>
+
+  <section class="auth-panel" aria-labelledby="signup-title">
+    <div class="signup-card">
+      <header class="form-heading">
+        <h2 id="signup-title">Create your account</h2>
+        <p>A few details now, then your schedule is ready wherever you sign in.</p>
+      </header>
+
+      @if (notice()) {
+        <p class="form-notice" role="status">{{ notice() }}</p>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="field-group">
+          <label for="signup-email">Email</label>
+          <input
+            id="signup-email"
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            maxlength="254"
+            placeholder="you@example.com"
+            [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+            [attr.aria-describedby]="form.controls.email.touched ? 'email-error' : null"
+          />
+          @if (form.controls.email.touched && form.controls.email.hasError('required')) {
+            <p class="field-error" id="email-error">Enter your email address.</p>
+          } @else if (form.controls.email.touched && form.controls.email.hasError('email')) {
+            <p class="field-error" id="email-error">Enter a valid email address.</p>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="signup-username">Username</label>
+          <div class="input-with-prefix">
+            <span aria-hidden="true">@</span>
+            <input
+              id="signup-username"
+              type="text"
+              formControlName="username"
+              autocomplete="username"
+              minlength="3"
+              maxlength="30"
+              placeholder="Choose a username"
+              [attr.aria-invalid]="form.controls.username.invalid && form.controls.username.touched"
+              [attr.aria-describedby]="form.controls.username.touched ? 'username-hint username-error' : 'username-hint'"
+            />
+          </div>
+          <p class="field-hint" id="username-hint">3–30 characters · letters, numbers, underscores</p>
+          @if (form.controls.username.touched && form.controls.username.hasError('required')) {
+            <p class="field-error" id="username-error">Choose a username.</p>
+          } @else if (form.controls.username.touched && form.controls.username.hasError('minlength')) {
+            <p class="field-error" id="username-error">Use at least 3 characters.</p>
+          } @else if (form.controls.username.touched && form.controls.username.hasError('maxlength')) {
+            <p class="field-error" id="username-error">Use no more than 30 characters.</p>
+          } @else if (form.controls.username.touched && form.controls.username.hasError('pattern')) {
+            <p class="field-error" id="username-error">Use only letters, numbers, and underscores.</p>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="signup-password">Password</label>
+          <input
+            id="signup-password"
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            placeholder="Create a password"
+            [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+          />
+          @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+            <p class="field-error">Create a password.</p>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="signup-confirm-password">Confirm password</label>
+          <input
+            id="signup-confirm-password"
+            type="password"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            placeholder="Enter your password again"
+            [attr.aria-invalid]="(form.controls.confirmPassword.invalid || form.hasError('passwordsDoNotMatch')) && form.controls.confirmPassword.touched"
+            [attr.aria-describedby]="form.controls.confirmPassword.touched ? 'confirm-password-error' : null"
+          />
+          @if (form.controls.confirmPassword.touched && form.controls.confirmPassword.hasError('required')) {
+            <p class="field-error" id="confirm-password-error">Confirm your password.</p>
+          } @else if (form.controls.confirmPassword.touched && form.hasError('passwordsDoNotMatch')) {
+            <p class="field-error" id="confirm-password-error">The passwords do not match.</p>
+          }
+        </div>
+
+        <label class="terms-choice" for="signup-terms">
+          <input id="signup-terms" type="checkbox" formControlName="acceptedTerms" />
+          <span>I agree to Orbit’s terms and privacy policy.</span>
+        </label>
+        @if (form.controls.acceptedTerms.touched && form.controls.acceptedTerms.invalid) {
+          <p class="field-error terms-error">Please confirm to continue.</p>
+        }
+
+        <button class="submit-button" type="submit">Create account</button>
+      </form>
+
+      <p class="verification-note">We’ll email you a link to verify your account.</p>
+      <div class="form-divider" aria-hidden="true"></div>
+      <p class="signin-note">Already have an account? <span>Sign in is coming next.</span></p>
+      <p class="privacy-note">Your schedule is private to your account.</p>
+    </div>
+  </section>
+</main>

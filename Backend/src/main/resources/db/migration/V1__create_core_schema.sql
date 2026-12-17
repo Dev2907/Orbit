@@ -1,12 +1,14 @@
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email TEXT NOT NULL,
+    username TEXT NOT NULL CHECK (username ~ '^[A-Za-z0-9_]{3,30}$'),
     password_hash TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE UNIQUE INDEX idx_users_email_lower ON users (LOWER(email));
+CREATE UNIQUE INDEX idx_users_username_lower ON users (LOWER(username));
 
 CREATE TABLE calendars (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
