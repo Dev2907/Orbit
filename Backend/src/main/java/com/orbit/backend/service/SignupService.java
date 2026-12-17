@@ -1,4 +1,10 @@
-package com.orbit.backend.auth;
+package com.orbit.backend.service;
+
+import com.orbit.backend.dto.SignupRequest;
+import com.orbit.backend.dto.SignupResponse;
+import com.orbit.backend.entity.User;
+import com.orbit.backend.exception.AccountAlreadyExistsException;
+import com.orbit.backend.repository.UserRepository;
 
 import java.util.Locale;
 
@@ -7,10 +13,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.orbit.backend.auth.dto.SignupRequest;
-import com.orbit.backend.auth.dto.SignupResponse;
-import com.orbit.backend.user.User;
-import com.orbit.backend.user.UserRepository;
 
 @Service
 public class SignupService {

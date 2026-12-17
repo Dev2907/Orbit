@@ -1,5 +1,11 @@
 package com.orbit.backend.auth;
 
+import com.orbit.backend.controller.ApiExceptionHandler;
+import com.orbit.backend.controller.AuthController;
+import com.orbit.backend.dto.SignupRequest;
+import com.orbit.backend.dto.SignupResponse;
+import com.orbit.backend.service.SignupService;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -12,8 +18,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 
-import com.orbit.backend.auth.dto.SignupRequest;
-import com.orbit.backend.auth.dto.SignupResponse;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;

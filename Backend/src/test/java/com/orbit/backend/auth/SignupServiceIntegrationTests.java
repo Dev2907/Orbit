@@ -1,5 +1,12 @@
 package com.orbit.backend.auth;
 
+import com.orbit.backend.dto.SignupRequest;
+import com.orbit.backend.dto.SignupResponse;
+import com.orbit.backend.entity.User;
+import com.orbit.backend.exception.AccountAlreadyExistsException;
+import com.orbit.backend.repository.UserRepository;
+import com.orbit.backend.service.SignupService;
+
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -8,10 +15,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.orbit.backend.auth.dto.SignupRequest;
-import com.orbit.backend.auth.dto.SignupResponse;
-import com.orbit.backend.user.User;
-import com.orbit.backend.user.UserRepository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

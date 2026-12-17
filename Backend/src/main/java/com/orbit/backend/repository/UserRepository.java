@@ -1,4 +1,6 @@
-package com.orbit.backend.user;
+package com.orbit.backend.repository;
+
+import com.orbit.backend.entity.User;
 
 import java.util.UUID;
 

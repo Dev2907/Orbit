@@ -1,4 +1,8 @@
-package com.orbit.backend.auth;
+package com.orbit.backend.controller;
+
+import com.orbit.backend.dto.SignupRequest;
+import com.orbit.backend.dto.SignupResponse;
+import com.orbit.backend.service.SignupService;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -8,8 +12,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.orbit.backend.auth.dto.SignupRequest;
-import com.orbit.backend.auth.dto.SignupResponse;
 
 import jakarta.validation.Valid;
 

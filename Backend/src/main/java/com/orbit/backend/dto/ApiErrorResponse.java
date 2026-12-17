@@ -1,4 +1,4 @@
-package com.orbit.backend.auth.dto;
+package com.orbit.backend.dto;
 
 import java.util.Map;
 

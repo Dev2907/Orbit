@@ -1,4 +1,4 @@
-package com.orbit.backend.user;
+package com.orbit.backend.entity;
 
 import java.time.Instant;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-package com.orbit.backend.auth;
+package com.orbit.backend.exception;
 
 public class AccountAlreadyExistsException extends RuntimeException {
 

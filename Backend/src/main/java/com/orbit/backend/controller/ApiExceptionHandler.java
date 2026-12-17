@@ -1,4 +1,7 @@
-package com.orbit.backend.auth;
+package com.orbit.backend.controller;
+
+import com.orbit.backend.dto.ApiErrorResponse;
+import com.orbit.backend.exception.AccountAlreadyExistsException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -9,7 +12,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.orbit.backend.auth.dto.ApiErrorResponse;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {

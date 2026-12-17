@@ -1,4 +1,4 @@
-package com.orbit.backend.auth.dto;
+package com.orbit.backend.dto;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
