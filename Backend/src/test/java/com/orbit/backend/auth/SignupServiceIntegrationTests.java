@@ -6,22 +6,18 @@ import com.orbit.backend.entity.User;
 import com.orbit.backend.exception.AccountAlreadyExistsException;
 import com.orbit.backend.repository.UserRepository;
 import com.orbit.backend.service.SignupService;
-
 import java.util.UUID;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 @SpringBootTest
 @Transactional
 class SignupServiceIntegrationTests {

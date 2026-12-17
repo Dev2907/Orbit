@@ -5,15 +5,11 @@ import com.orbit.backend.dto.SignupResponse;
 import com.orbit.backend.entity.User;
 import com.orbit.backend.exception.AccountAlreadyExistsException;
 import com.orbit.backend.repository.UserRepository;
-
 import java.util.Locale;
-
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-
 @Service
 public class SignupService {
 
