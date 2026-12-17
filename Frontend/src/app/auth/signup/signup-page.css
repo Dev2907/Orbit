@@ -286,6 +286,7 @@
 }
 
 .submit-button:hover { background: #85c2ff; }
+.submit-button:disabled { cursor: wait; opacity: .7; }
 .submit-button:focus-visible { outline: 2px solid #e8f0fa; outline-offset: 3px; }
 
 .verification-note,
@@ -322,6 +323,11 @@
   color: #f3d991;
   font-size: 13px;
   line-height: 1.45;
+}
+
+.form-notice-success {
+  border-color: rgb(85 214 190 / 35%);
+  color: #7ce2cf;
 }
 
 @media (max-width: 1050px) and (min-width: 781px) {
