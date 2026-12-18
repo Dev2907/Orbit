@@ -3,64 +3,75 @@ import { Router } from '@angular/router';
 import { provideRouter } from '@angular/router';
 import { Sidebar } from '../app/layout/sidebar/sidebar';
 import { routes } from '../app/app.routes';
+import { AuthStateService } from '../app/auth/auth-state.service';
+import { of } from 'rxjs';
 
 describe('Sidebar', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [Sidebar],
-      providers: [provideRouter(routes)],
-    }).compileComponents();
-  });
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [Sidebar],
+            providers: [
+                provideRouter(routes),
+                { provide: AuthStateService, useValue: { ensureAuthenticated: () => of(true) } },
+            ],
+        }).compileComponents();
+    });
 
-  it('uses route links for Calendar and Agenda', async () => {
-    const fixture = TestBed.createComponent(Sidebar);
-    await TestBed.inject(Router).navigateByUrl('/calendar');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    it('uses route links for Calendar and Agenda', async () => {
+        const fixture = TestBed.createComponent(Sidebar);
+        await TestBed.inject(Router).navigateByUrl('/calendar');
+        await fixture.whenStable();
+        fixture.detectChanges();
 
-    const calendarLink = fixture.nativeElement.querySelector('a[href="/calendar"]') as HTMLAnchorElement;
-    const agendaLink = fixture.nativeElement.querySelector('a[href="/agenda"]') as HTMLAnchorElement;
-    expect(calendarLink.classList.contains('nav-item-active')).toBe(true);
-    expect(calendarLink.getAttribute('aria-current')).toBe('page');
+        const calendarLink = fixture.nativeElement.querySelector(
+            'a[href="/calendar"]',
+        ) as HTMLAnchorElement;
+        const agendaLink = fixture.nativeElement.querySelector(
+            'a[href="/agenda"]',
+        ) as HTMLAnchorElement;
+        expect(calendarLink.classList.contains('nav-item-active')).toBe(true);
+        expect(calendarLink.getAttribute('aria-current')).toBe('page');
 
-    agendaLink.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+        agendaLink.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
 
-    expect(agendaLink.classList.contains('nav-item-active')).toBe(true);
-    expect(agendaLink.getAttribute('aria-current')).toBe('page');
-    expect(calendarLink.classList.contains('nav-item-active')).toBe(false);
-  });
+        expect(agendaLink.classList.contains('nav-item-active')).toBe(true);
+        expect(agendaLink.getAttribute('aria-current')).toBe('page');
+        expect(calendarLink.classList.contains('nav-item-active')).toBe(false);
+    });
 
-  it('marks Tasks as a non-interactive indicator on task creation routes', async () => {
-    const fixture = TestBed.createComponent(Sidebar);
-    await TestBed.inject(Router).navigateByUrl('/tasks/new');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    it('marks Tasks as a non-interactive indicator on task creation routes', async () => {
+        const fixture = TestBed.createComponent(Sidebar);
+        await TestBed.inject(Router).navigateByUrl('/tasks/new');
+        await fixture.whenStable();
+        fixture.detectChanges();
 
-    const tasksIndicator = fixture.nativeElement.querySelector('.tasks-indicator') as HTMLElement;
-    expect(tasksIndicator.tagName).not.toBe('BUTTON');
-    expect(tasksIndicator.tagName).not.toBe('A');
-    expect(tasksIndicator.getAttribute('aria-current')).toBe('page');
-    expect(tasksIndicator.classList.contains('nav-item-active')).toBe(true);
-  });
+        const tasksIndicator = fixture.nativeElement.querySelector(
+            '.tasks-indicator',
+        ) as HTMLElement;
+        expect(tasksIndicator.tagName).not.toBe('BUTTON');
+        expect(tasksIndicator.tagName).not.toBe('A');
+        expect(tasksIndicator.getAttribute('aria-current')).toBe('page');
+        expect(tasksIndicator.classList.contains('nav-item-active')).toBe(true);
+    });
 
-  it('opens and closes the mobile navigation drawer', () => {
-    const fixture = TestBed.createComponent(Sidebar);
-    fixture.detectChanges();
+    it('opens and closes the mobile navigation drawer', () => {
+        const fixture = TestBed.createComponent(Sidebar);
+        fixture.detectChanges();
 
-    const menuButton = fixture.nativeElement.querySelector('.menu-toggle') as HTMLButtonElement;
-    menuButton.click();
-    fixture.detectChanges();
+        const menuButton = fixture.nativeElement.querySelector('.menu-toggle') as HTMLButtonElement;
+        menuButton.click();
+        fixture.detectChanges();
 
-    expect(menuButton.getAttribute('aria-expanded')).toBe('true');
-    expect(fixture.nativeElement.querySelector('.sidebar-open')).toBeTruthy();
+        expect(menuButton.getAttribute('aria-expanded')).toBe('true');
+        expect(fixture.nativeElement.querySelector('.sidebar-open')).toBeTruthy();
 
-    const backdrop = fixture.nativeElement.querySelector('.backdrop') as HTMLButtonElement;
-    backdrop.click();
-    fixture.detectChanges();
+        const backdrop = fixture.nativeElement.querySelector('.backdrop') as HTMLButtonElement;
+        backdrop.click();
+        fixture.detectChanges();
 
-    expect(menuButton.getAttribute('aria-expanded')).toBe('false');
-    expect(fixture.nativeElement.querySelector('.sidebar-open')).toBeNull();
-  });
+        expect(menuButton.getAttribute('aria-expanded')).toBe('false');
+        expect(fixture.nativeElement.querySelector('.sidebar-open')).toBeNull();
+    });
 });
