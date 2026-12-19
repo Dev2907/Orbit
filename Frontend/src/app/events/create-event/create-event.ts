@@ -1,23 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-
-interface EventLink {
-  label: string;
-  url: string;
-}
-
-interface EventDraft {
-  name: string;
-  details: string;
-  startsAt: string;
-  endsAt: string;
-  allDay: boolean;
-  remindBeforeMinutes: number | null;
-  tags: string[];
-  links: EventLink[];
-  prepTasks: PrepTaskDraft[];
-}
+import { EventApiService } from '../event-api.service';
+import { EventCreateRequest, EventResponse } from '../event-contracts';
 
 interface PrepTaskDraft {
   name: string;
@@ -38,11 +24,13 @@ type EventLinkGroup = FormGroup<{
 export class CreateEventPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly eventApi = inject(EventApiService);
   private lastTimedValues = { startsAt: '09:00', endsAt: '10:00' };
+  protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   protected readonly rangeError = signal('');
   protected readonly incompleteLink = signal(false);
-  protected readonly createdEvent = signal<EventDraft | null>(null);
+  protected readonly createdEvent = signal<EventResponse | null>(null);
   protected readonly tags = signal<string[]>([]);
   protected readonly tagDraft = signal('');
   protected readonly prepTasks = signal<PrepTaskDraft[]>([]);
@@ -166,7 +154,7 @@ export class CreateEventPage {
   }
 
   protected saveEvent(): void {
-    if (this.createdEvent()) return;
+    if (this.saving() || this.createdEvent()) return;
     this.form.markAllAsTouched();
     this.rangeError.set('');
     this.saveError.set('');
@@ -194,19 +182,51 @@ export class CreateEventPage {
       return;
     }
 
-    this.createdEvent.set({
+    const request: EventCreateRequest = {
       name: value.name,
       details: value.details.trim(),
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
-      allDay,
       remindBeforeMinutes: value.remindBeforeMinutes,
       tags: this.tags(),
       prepTasks: this.prepTasks(),
       links: value.links
         .map(({ label, url }) => ({ label: label.trim(), url: url.trim() }))
         .filter((link) => link.url),
+    };
+
+    this.saving.set(true);
+    this.eventApi.createEvent(request).subscribe({
+      next: (event) => {
+        this.saving.set(false);
+        this.createdEvent.set(event);
+        this.form.disable();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        if (error instanceof HttpErrorResponse && error.status === 400
+            && error.error?.code === 'INVALID_EVENT_TIME_RANGE') {
+          this.rangeError.set(error.error.message || 'The end of the event must be after it starts.');
+          return;
+        }
+        this.saveError.set(this.getSaveError(error));
+      },
     });
+  }
+
+  private getSaveError(error: unknown): string {
+    if (error instanceof HttpErrorResponse && error.status === 0) {
+      return 'Could not reach the server. Check your connection and try again.';
+    }
+    if (error instanceof HttpErrorResponse && error.status === 401) {
+      return 'Your sign-in may have expired. Sign in again and retry.';
+    }
+    if (error instanceof HttpErrorResponse && error.status === 400) {
+      const body = error.error as { message?: string; fieldErrors?: Record<string, string> };
+      const fieldMessages = Object.values(body.fieldErrors ?? {}).filter(Boolean);
+      return fieldMessages.join(' ') || body.message || 'Some event details are invalid. Review the form and try again.';
+    }
+    return 'Could not save the event. Please try again.';
   }
 
   private toLocalDateTime(date: string, time: string): Date {

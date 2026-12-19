@@ -13,7 +13,7 @@
   @if (createdEvent(); as event) {
     <div class="success-message" role="status">
       <span aria-hidden="true">✓</span>
-      <div><strong>Event details captured</strong><p>“{{ event.name }}” is ready to save once event storage is connected.</p></div>
+      <div><strong>Event saved</strong><p>“{{ event.name }}” was added to your calendar.</p></div>
     </div>
   }
   @if (saveError()) { <p class="field-error" role="alert">{{ saveError() }}</p> }
@@ -95,8 +95,8 @@
 
     <footer class="form-actions">
       <button class="cancel-button" type="button" (click)="cancel()">Cancel</button>
-      <button class="save-button" type="submit" [disabled]="createdEvent() !== null">
-        @if (createdEvent()) { Details ready } @else { Save event }
+      <button class="save-button" type="submit" [disabled]="saving() || createdEvent() !== null">
+        @if (saving()) { Saving… } @else if (createdEvent()) { Saved } @else { Save event }
       </button>
     </footer>
     </form>
