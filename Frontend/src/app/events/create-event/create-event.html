@@ -1,0 +1,141 @@
+<section class="event-page" aria-labelledby="create-event-title">
+  <header class="event-heading">
+    <a class="mobile-cancel" href="/calendar" (click)="$event.preventDefault(); cancel()">‹ <span>Cancel</span></a>
+    <h1 id="create-event-title"><span class="desktop-title">Create an event</span><span class="mobile-title">New event</span></h1>
+    <p class="intro"><span class="desktop-intro">Add a commitment to your calendar with the details you need.</span><span class="mobile-intro">Set the time, reminder, and details.</span></p>
+  </header>
+
+  <nav class="item-switch" aria-label="Choose what to create">
+    <button type="button" class="selected" aria-current="page"><span>◷</span> Event</button>
+    <a routerLink="/tasks/new"><span>✓</span> Task</a>
+  </nav>
+
+  @if (createdEvent(); as event) {
+    <div class="success-message" role="status">
+      <span aria-hidden="true">✓</span>
+      <div><strong>Event details captured</strong><p>“{{ event.name }}” is ready to save once event storage is connected.</p></div>
+    </div>
+  }
+  @if (saveError()) { <p class="field-error" role="alert">{{ saveError() }}</p> }
+
+  <div class="event-layout">
+    <form class="event-form" [formGroup]="form" (ngSubmit)="saveEvent()">
+    <div class="form-main">
+      <div class="field-group">
+        <label class="field-label" for="event-name">Event name</label>
+        <input id="event-name" class="text-field" formControlName="name" maxlength="120" placeholder="Name this event" autocomplete="off" />
+        @if (form.controls.name.touched && form.controls.name.hasError('required')) { <p class="field-error">Enter an event name.</p> }
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="event-details">Details</label>
+        <textarea id="event-details" class="text-field details-field" formControlName="details" maxlength="2000" placeholder="Add useful details about this event"></textarea>
+      </div>
+
+      <div class="event-type-row">
+        <span class="field-label">Schedule</span>
+        <label class="all-day-toggle" for="event-all-day">
+          <input id="event-all-day" type="checkbox" formControlName="allDay" (change)="setAllDay($event)" />
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span>All day</span>
+        </label>
+      </div>
+
+      <div class="two-column-fields">
+        <div class="field-group">
+          <label class="field-label" for="event-starts-at">Starts</label>
+          <input id="event-starts-at" class="text-field" [type]="form.controls.allDay.value ? 'date' : 'datetime-local'" formControlName="startsAt" />
+          @if (form.controls.startsAt.touched && form.controls.startsAt.hasError('required')) { <p class="field-error">{{ form.controls.allDay.value ? 'Choose a start date.' : 'Choose a start date and time.' }}</p> }
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="event-ends-at">Ends</label>
+          <input id="event-ends-at" class="text-field" [type]="form.controls.allDay.value ? 'date' : 'datetime-local'" formControlName="endsAt" />
+          @if (form.controls.endsAt.touched && form.controls.endsAt.hasError('required')) { <p class="field-error">{{ form.controls.allDay.value ? 'Choose an end date.' : 'Choose an end date and time.' }}</p> }
+        </div>
+      </div>
+      @if (rangeError()) { <p class="field-error" role="alert">{{ rangeError() }}</p> }
+
+      <div class="field-group">
+        <label class="field-label" for="event-reminder">Remind before</label>
+        <select id="event-reminder" class="text-field" formControlName="remindBeforeMinutes">
+          <option [ngValue]="null">No reminder</option>
+          <option [ngValue]="5">5 minutes before</option><option [ngValue]="15">15 minutes before</option>
+          <option [ngValue]="30">30 minutes before</option><option [ngValue]="60">1 hour before</option>
+          <option [ngValue]="1440">1 day before</option><option [ngValue]="10080">1 week before</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="event-tag-entry">Tags</label>
+        <div class="tag-editor">
+          @for (tag of tags(); track tag) {
+            <span class="tag-chip">{{ tag }}<button type="button" [attr.aria-label]="'Remove ' + tag + ' tag'" (click)="removeTag(tag)">×</button></span>
+          }
+          <input id="event-tag-entry" class="tag-input" [value]="tagDraft()" (input)="updateTagDraft($event)" (keydown.enter)="$event.preventDefault(); addTags()" (keydown.comma)="$event.preventDefault(); addTags()" (blur)="addTags()" placeholder="＋ Add a tag" autocomplete="off" />
+        </div>
+        <p class="field-hint">Press Enter or comma to add each tag.</p>
+      </div>
+
+      <section class="field-group links-section" formArrayName="links" aria-labelledby="event-links-title">
+        <h2 class="field-label" id="event-links-title">Important links</h2>
+        @for (link of links.controls; track $index; let i = $index) {
+          <div class="link-row" [formGroupName]="i">
+            <label class="visually-hidden" [for]="'event-link-label-' + i">Link label</label>
+            <input class="text-field link-label-input" [id]="'event-link-label-' + i" formControlName="label" placeholder="Link label" />
+            <label class="visually-hidden" [for]="'event-link-url-' + i">Link URL</label>
+            <input class="text-field link-url-input" [id]="'event-link-url-' + i" type="url" formControlName="url" placeholder="https://..." />
+            @if (link.controls.url.touched && link.controls.url.hasError('pattern')) { <p class="field-error link-error">Enter a valid http or https URL.</p> }
+            @if (links.length > 1) { <button class="remove-link" type="button" aria-label="Remove link" (click)="removeLink(i)">×</button> }
+          </div>
+        }
+        @if (incompleteLink()) { <p class="field-error">Enter both a label and URL for each link, or leave both blank.</p> }
+        @if (canAddLink) { <button class="add-link" type="button" (click)="addLink()"><span aria-hidden="true">＋</span> Add link</button> }
+      </section>
+    </div>
+
+    <footer class="form-actions">
+      <button class="cancel-button" type="button" (click)="cancel()">Cancel</button>
+      <button class="save-button" type="submit" [disabled]="createdEvent() !== null">
+        @if (createdEvent()) { Details ready } @else { Save event }
+      </button>
+    </footer>
+    </form>
+
+    <aside class="event-context" aria-label="Event context">
+      <section class="prep-tasks-card">
+        <h2>Prep tasks · {{ openPrepTaskCount }} open</h2>
+        <p class="context-subtitle">Complete these before the event.</p>
+        <button class="add-prep-task" type="button" (click)="showPrepTaskInput()" [disabled]="addingPrepTask()">
+          <span aria-hidden="true">＋</span> Add a task
+        </button>
+        @if (addingPrepTask()) {
+          <div class="prep-task-entry" role="group" aria-label="Add a preparation task">
+            <label class="visually-hidden" for="prep-task-name">Preparation task name</label>
+            <input id="prep-task-name" class="text-field" [value]="prepTaskDraft()" (input)="updatePrepTaskDraft($event)" (keydown.enter)="$event.preventDefault(); addPrepTask()" placeholder="Task to prepare" maxlength="120" />
+            <button type="button" class="prep-task-add-button" [disabled]="!prepTaskDraft().trim()" (click)="addPrepTask()">Add</button>
+            <button type="button" class="prep-task-cancel-button" (click)="cancelPrepTask()">Cancel</button>
+          </div>
+        }
+        @if (prepTasks().length) {
+          <div class="prep-task-list">
+            @for (task of prepTasks(); track $index; let i = $index) {
+              <label class="prep-task-row" [class.prep-task-complete]="task.completed">
+                <input class="prep-task-input" type="checkbox" [checked]="task.completed" [attr.aria-label]="'Mark ' + task.name + (task.completed ? ' as open' : ' as complete')" (change)="togglePrepTask(i)" />
+                <span class="prep-task-check" aria-hidden="true"></span>
+                <span class="prep-task-copy"><strong>{{ task.name }}</strong></span>
+              </label>
+            }
+          </div>
+        } @else {
+          <p class="prep-task-empty">No prep tasks added yet.</p>
+        }
+      </section>
+
+      <section class="event-glance-card">
+        <h2>Event at a glance</h2>
+        <p>{{ previewDate }} · {{ previewTime }}</p>
+        <p class="event-glance-meta">Personal calendar <span aria-hidden="true">·</span> Reminder: {{ previewReminder }}</p>
+      </section>
+    </aside>
+  </div>
+</section>

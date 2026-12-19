@@ -1,0 +1,232 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+
+interface EventLink {
+  label: string;
+  url: string;
+}
+
+interface EventDraft {
+  name: string;
+  details: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  remindBeforeMinutes: number | null;
+  tags: string[];
+  links: EventLink[];
+  prepTasks: PrepTaskDraft[];
+}
+
+interface PrepTaskDraft {
+  name: string;
+  completed: boolean;
+}
+
+type EventLinkGroup = FormGroup<{
+  label: FormControl<string>;
+  url: FormControl<string>;
+}>;
+
+@Component({
+  selector: 'orbit-create-event',
+  imports: [ReactiveFormsModule, RouterLink],
+  styleUrl: './create-event.css',
+  templateUrl: './create-event.html',
+})
+export class CreateEventPage {
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly router = inject(Router);
+  private lastTimedValues = { startsAt: '09:00', endsAt: '10:00' };
+  protected readonly saveError = signal('');
+  protected readonly rangeError = signal('');
+  protected readonly incompleteLink = signal(false);
+  protected readonly createdEvent = signal<EventDraft | null>(null);
+  protected readonly tags = signal<string[]>([]);
+  protected readonly tagDraft = signal('');
+  protected readonly prepTasks = signal<PrepTaskDraft[]>([]);
+  protected readonly prepTaskDraft = signal('');
+  protected readonly addingPrepTask = signal(false);
+  protected readonly form = this.formBuilder.group({
+    name: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(120)]),
+    startsAt: this.formBuilder.nonNullable.control('', Validators.required),
+    endsAt: this.formBuilder.nonNullable.control('', Validators.required),
+    allDay: this.formBuilder.nonNullable.control(false),
+    details: this.formBuilder.nonNullable.control('', Validators.maxLength(2000)),
+    remindBeforeMinutes: this.formBuilder.control<number | null>(30),
+    links: this.formBuilder.array([this.createLinkGroup()]),
+  });
+
+  protected get links(): FormArray<EventLinkGroup> { return this.form.controls.links; }
+  protected get canAddLink(): boolean { return this.links.length < 3; }
+  protected get openPrepTaskCount(): number { return this.prepTasks().filter((task) => !task.completed).length; }
+  protected get previewDate(): string {
+    const startsAt = this.form.controls.startsAt.value;
+    const endsAt = this.form.controls.endsAt.value;
+    const start = startsAt.slice(0, 10);
+    const end = endsAt.slice(0, 10);
+    if (!start) return 'Choose an event date';
+    const startLabel = this.formatDate(start, { weekday: 'long', month: 'long', day: 'numeric' });
+    if (!end || start === end) return startLabel;
+    return `${startLabel} – ${this.formatDate(end, { month: 'long', day: 'numeric' })}`;
+  }
+  protected get previewTime(): string {
+    if (this.form.controls.allDay.value) return 'All day';
+    const startsAt = this.form.controls.startsAt.value;
+    const endsAt = this.form.controls.endsAt.value;
+    if (!startsAt || !endsAt) return 'Set event time';
+    return `${this.formatTime(startsAt.slice(11, 16))} – ${this.formatTime(endsAt.slice(11, 16))}`;
+  }
+  protected get previewReminder(): string {
+    const minutes = this.form.controls.remindBeforeMinutes.value;
+    if (minutes === null) return 'No reminder';
+    if (minutes < 60) return `${minutes} minutes before`;
+    if (minutes === 60) return '1 hour before';
+    if (minutes === 1440) return '1 day before';
+    if (minutes === 10080) return '1 week before';
+    return `${minutes / 60} hours before`;
+  }
+
+  protected addLink(): void {
+    if (this.canAddLink) this.links.push(this.createLinkGroup());
+  }
+
+  protected removeLink(index: number): void {
+    this.links.removeAt(index);
+  }
+
+  protected updateTagDraft(event: Event): void {
+    this.tagDraft.set((event.target as HTMLInputElement).value);
+  }
+
+  protected addTags(): void {
+    const requested = this.tagDraft().split(',').map((tag) => tag.trim()).filter(Boolean);
+    this.tags.update((current) => {
+      const seen = new Set(current.map((tag) => tag.toLocaleLowerCase()));
+      return [...current, ...requested.filter((tag) => {
+        const key = tag.toLocaleLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })];
+    });
+    this.tagDraft.set('');
+  }
+
+  protected removeTag(tagToRemove: string): void {
+    this.tags.update((current) => current.filter((tag) => tag !== tagToRemove));
+  }
+
+  protected showPrepTaskInput(): void {
+    this.addingPrepTask.set(true);
+  }
+
+  protected updatePrepTaskDraft(event: Event): void {
+    this.prepTaskDraft.set((event.target as HTMLInputElement).value);
+  }
+
+  protected addPrepTask(): void {
+    const name = this.prepTaskDraft().trim();
+    if (!name) return;
+    this.prepTasks.update((tasks) => [...tasks, { name, completed: false }]);
+    this.prepTaskDraft.set('');
+    this.addingPrepTask.set(false);
+  }
+
+  protected cancelPrepTask(): void {
+    this.prepTaskDraft.set('');
+    this.addingPrepTask.set(false);
+  }
+
+  protected togglePrepTask(index: number): void {
+    this.prepTasks.update((tasks) => tasks.map((task, taskIndex) =>
+      taskIndex === index ? { ...task, completed: !task.completed } : task));
+  }
+
+  protected setAllDay(event: Event): void {
+    const allDay = (event.target as HTMLInputElement).checked;
+    for (const [key, defaultTime] of [['startsAt', '09:00'], ['endsAt', '10:00']] as const) {
+      const control = this.form.controls[key];
+      const currentValue = control.value;
+      if (!currentValue) continue;
+
+      if (allDay) {
+        if (currentValue.length > 10) this.lastTimedValues[key] = currentValue.slice(11, 16) || defaultTime;
+        control.setValue(currentValue.slice(0, 10));
+      } else if (currentValue.length === 10) {
+        control.setValue(`${currentValue}T${this.lastTimedValues[key] || defaultTime}`);
+      }
+    }
+    this.form.controls.allDay.setValue(allDay);
+  }
+
+  protected cancel(): void {
+    void this.router.navigateByUrl('/calendar');
+  }
+
+  protected saveEvent(): void {
+    if (this.createdEvent()) return;
+    this.form.markAllAsTouched();
+    this.rangeError.set('');
+    this.saveError.set('');
+    this.form.controls.name.setValue(this.form.controls.name.value.trim());
+
+    if (this.form.invalid) return;
+
+    const value = this.form.getRawValue();
+    const hasIncompleteLink = value.links.some(({ label, url }) => Boolean(label.trim()) !== Boolean(url.trim()));
+    this.incompleteLink.set(hasIncompleteLink);
+    if (hasIncompleteLink) return;
+
+    let startsAt: Date;
+    let endsAt: Date;
+    if (value.allDay) {
+      startsAt = this.toLocalDateTime(value.startsAt.slice(0, 10), '00:00');
+      endsAt = this.toLocalDateTime(value.endsAt.slice(0, 10), '23:59:59.999');
+    } else {
+      startsAt = new Date(value.startsAt);
+      endsAt = new Date(value.endsAt);
+    }
+    if (endsAt.getTime() <= startsAt.getTime()) {
+      this.rangeError.set('The end of the event must be after it starts.');
+      return;
+    }
+
+    this.createdEvent.set({
+      name: value.name,
+      details: value.details.trim(),
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      allDay: value.allDay,
+      remindBeforeMinutes: value.remindBeforeMinutes,
+      tags: this.tags(),
+      prepTasks: this.prepTasks(),
+      links: value.links
+        .map(({ label, url }) => ({ label: label.trim(), url: url.trim() }))
+        .filter((link) => link.url),
+    });
+  }
+
+  private toLocalDateTime(date: string, time: string): Date {
+    return new Date(`${date}T${time || '00:00'}`);
+  }
+
+  private formatDate(value: string, options: Intl.DateTimeFormatOptions): string {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Intl.DateTimeFormat(undefined, options).format(new Date(year, month - 1, day));
+  }
+
+  private formatTime(value: string): string {
+    const [hours, minutes] = value.split(':').map(Number);
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+      .format(new Date(2000, 0, 1, hours, minutes));
+  }
+
+  private createLinkGroup() {
+    return this.formBuilder.group({
+      label: this.formBuilder.nonNullable.control(''),
+      url: this.formBuilder.nonNullable.control('', Validators.pattern(/^https?:\/\/\S+$/)),
+    });
+  }
+}

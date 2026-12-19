@@ -20,7 +20,7 @@ describe('TopBar', () => {
     expect(date.dateTime).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('links to task creation and keeps event creation unavailable', () => {
+  it('links to task and event creation', () => {
     const fixture = TestBed.createComponent(TopBar);
     fixture.detectChanges();
 
@@ -31,7 +31,8 @@ describe('TopBar', () => {
     expect(menuItems).toHaveLength(2);
     expect(menuItems[0].tagName).toBe('A');
     expect(menuItems[0].getAttribute('href')).toBe('/tasks/new');
-    expect((menuItems[1] as HTMLButtonElement).disabled).toBe(true);
+    expect(menuItems[1].tagName).toBe('A');
+    expect(menuItems[1].getAttribute('href')).toBe('/events/new');
   });
 
   it('opens and closes the notification panel', () => {
