@@ -76,7 +76,7 @@ CREATE TABLE tasks (
     event_id UUID,
     name TEXT NOT NULL CHECK (BTRIM(name) <> ''),
     description TEXT,
-    deadline_at TIMESTAMPTZ NOT NULL,
+    deadline_at TIMESTAMPTZ,
     remind_before_minutes INTEGER CHECK (remind_before_minutes IS NULL OR remind_before_minutes >= 0),
     priority SMALLINT NOT NULL CHECK (priority BETWEEN 1 AND 3),
     status TEXT NOT NULL DEFAULT 'OPEN'

@@ -34,7 +34,7 @@ describe('CreateTaskPage', () => {
     }).compileComponents();
   });
 
-  it('requires a name and deadline before sending a request', () => {
+  it('requires a task name before sending a request', () => {
     const fixture = TestBed.createComponent(CreateTaskPage);
     fixture.detectChanges();
 
@@ -43,7 +43,6 @@ describe('CreateTaskPage', () => {
 
     expect(createTask).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Enter a task name.');
-    expect(fixture.nativeElement.textContent).toContain('Choose a deadline.');
   });
 
   it('allows no more than three link entries', () => {

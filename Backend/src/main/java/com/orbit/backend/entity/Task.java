@@ -40,7 +40,7 @@ public class Task {
 	@Column(name = "description", columnDefinition = "text")
 	private String description;
 
-	@Column(name = "deadline_at", nullable = false)
+	@Column(name = "deadline_at")
 	private Instant deadline;
 
 	@Column(name = "remind_before_minutes")

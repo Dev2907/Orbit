@@ -3,12 +3,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { TaskCreateRequest, TaskPriority, TaskResponse } from '../task-create-request';
 import { TaskApiService } from '../task-api.service';
 
 @Component({
   selector: 'orbit-create-task',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   styleUrl: './create-task.css',
   templateUrl: './create-task.html',
 })
@@ -34,7 +35,7 @@ export class CreateTaskPage {
   protected readonly form = this.formBuilder.group({
     name: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(120)]),
     description: this.formBuilder.nonNullable.control('', Validators.maxLength(2000)),
-    deadline: this.formBuilder.nonNullable.control('', Validators.required),
+    deadline: this.formBuilder.nonNullable.control(''),
     remindBeforeMinutes: this.formBuilder.control<number | null>(30),
     priority: this.formBuilder.nonNullable.control<TaskPriority>(2),
     completed: this.formBuilder.nonNullable.control(false),
@@ -99,7 +100,7 @@ export class CreateTaskPage {
     const deadline = this.form.controls.deadline.value;
     return deadline
       ? new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' }).format(new Date(deadline))
-      : 'Deadline not set';
+      : 'No deadline set';
   }
 
   protected get reminderTime(): string {
@@ -112,6 +113,7 @@ export class CreateTaskPage {
 
   protected get reminderLead(): string {
     const minutes = this.form.controls.remindBeforeMinutes.value;
+    if (!this.form.controls.deadline.value) return 'Choose a deadline to set a reminder.';
     if (minutes === null) return 'Reminders are turned off for this task.';
     if (minutes < 60) return `${minutes} minutes before the deadline`;
     if (minutes === 60) return '1 hour before the deadline';
@@ -121,7 +123,7 @@ export class CreateTaskPage {
   }
 
   private formatTimeUntilDeadline(deadline: string): string {
-    if (!deadline) return 'Set a deadline to see the time remaining.';
+    if (!deadline) return 'No deadline';
 
     const remainingMs = new Date(deadline).getTime() - Date.now();
     if (!Number.isFinite(remainingMs)) return 'Choose a valid deadline.';
@@ -158,8 +160,8 @@ export class CreateTaskPage {
     const request: TaskCreateRequest = {
       name: value.name.trim(),
       description: value.description.trim(),
-      deadline: new Date(value.deadline).toISOString(),
-      remindBeforeMinutes: value.remindBeforeMinutes,
+      deadline: value.deadline ? new Date(value.deadline).toISOString() : null,
+      remindBeforeMinutes: value.deadline ? value.remindBeforeMinutes : null,
       priority: value.priority,
       completed: value.completed,
       tags: this.tags(),
