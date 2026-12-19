@@ -1,9 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { TaskCreateRequest, TaskPriority } from '../task-create-request';
+import { TaskCreateRequest, TaskPriority, TaskResponse } from '../task-create-request';
 import { TaskApiService } from '../task-api.service';
-import { TaskRequestStore } from '../task-request-store';
 
 @Component({
   selector: 'orbit-create-task',
@@ -15,8 +16,9 @@ export class CreateTaskPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly taskApi = inject(TaskApiService);
-  private readonly requestStore = inject(TaskRequestStore);
-  protected readonly submitted = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal('');
+  protected readonly createdTask = signal<TaskResponse | null>(null);
   protected readonly incompleteLink = signal(false);
   protected readonly tags = signal<string[]>([]);
   protected readonly tagDraft = signal('');
@@ -38,6 +40,10 @@ export class CreateTaskPage {
     tags: this.formBuilder.nonNullable.control(''),
     links: this.formBuilder.array([this.createLinkGroup()]),
   });
+  private readonly deadlineValue = toSignal(this.form.controls.deadline.valueChanges, {
+    initialValue: this.form.controls.deadline.value,
+  });
+  protected readonly timeUntilDeadline = computed(() => this.formatTimeUntilDeadline(this.deadlineValue()));
 
   constructor() {
     this.taskApi.getTags().subscribe({
@@ -113,11 +119,33 @@ export class CreateTaskPage {
     return `${minutes / 60} hours before the deadline`;
   }
 
+  private formatTimeUntilDeadline(deadline: string): string {
+    if (!deadline) return 'Set a deadline to see the time remaining.';
+
+    const remainingMs = new Date(deadline).getTime() - Date.now();
+    if (!Number.isFinite(remainingMs)) return 'Choose a valid deadline.';
+    const overdue = remainingMs < 0;
+    const totalMinutes = Math.floor(Math.abs(remainingMs) / 60_000);
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+    const duration = days > 0
+      ? `${days}d ${hours}h`
+      : hours > 0
+        ? `${hours}h ${minutes}m`
+        : minutes > 0
+          ? `${minutes}m`
+          : 'less than a minute';
+
+    return overdue ? `Overdue by ${duration}` : duration;
+  }
+
   protected async cancel(): Promise<void> {
     await this.router.navigateByUrl('/calendar');
   }
 
   protected saveTask(): void {
+    if (this.saving() || this.createdTask()) return;
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
 
@@ -138,9 +166,29 @@ export class CreateTaskPage {
         .filter((link) => link.label && link.url),
     };
 
-    this.requestStore.submit(request);
-    this.submitted.set(true);
-    this.form.disable();
+    this.saveError.set('');
+    this.saving.set(true);
+    this.taskApi.createTask(request).subscribe({
+      next: (task) => {
+        this.saving.set(false);
+        this.createdTask.set(task);
+        this.form.disable();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.saveError.set(this.getSaveError(error));
+      },
+    });
+  }
+
+  private getSaveError(error: unknown): string {
+    if (error instanceof HttpErrorResponse && error.status === 0) {
+      return 'Could not reach the server. Check your connection and try again.';
+    }
+    if (error instanceof HttpErrorResponse && error.status === 400) {
+      return 'Some task details are invalid. Review the form and try again.';
+    }
+    return 'Could not save the task. Please try again.';
   }
 
   private createLinkGroup() {

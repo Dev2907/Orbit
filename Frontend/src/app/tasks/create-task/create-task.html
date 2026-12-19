@@ -12,11 +12,14 @@
     <button type="button" class="selected" aria-current="page"><span>◉</span> Task</button>
   </nav>
 
-  @if (submitted()) {
+  @if (createdTask(); as task) {
     <div class="success-message" role="status">
       <span aria-hidden="true">✓</span>
-      <div><strong>Task request received</strong><p>It is held in this browser session. Backend saving is not connected yet.</p></div>
+      <div><strong>Task saved</strong><p>“{{ task.name }}” was added to your calendar.</p></div>
     </div>
+  }
+  @if (saveError()) {
+    <p class="field-error" role="alert">{{ saveError() }}</p>
   }
 
   <div class="task-layout">
@@ -96,7 +99,9 @@
 
       <footer class="form-actions">
         <button class="cancel-button" type="button" (click)="cancel()">Cancel</button>
-        <button class="save-button" type="submit" [disabled]="submitted()">Save task</button>
+        <button class="save-button" type="submit" [disabled]="saving() || createdTask() !== null">
+          @if (saving()) { Saving… } @else if (createdTask()) { Saved } @else { Save task }
+        </button>
       </footer>
     </form>
 
@@ -114,6 +119,11 @@
         <p class="context-label">Reminder</p>
         <strong>{{ reminderTime }}</strong>
         <p>{{ reminderLead }}</p>
+      </section>
+      <section class="reminder-card" aria-live="polite">
+        <p class="context-label">Time till deadline</p>
+        <strong>{{ timeUntilDeadline() }}</strong>
+        <p>Remaining from now</p>
       </section>
     </aside>
   </div>

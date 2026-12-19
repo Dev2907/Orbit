@@ -14,3 +14,24 @@ export interface TaskCreateRequest {
   tags: string[];
   links: TaskLinkRequest[];
 }
+
+export interface TaskLinkResponse {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export interface TaskResponse {
+  id: string;
+  calendarId: string;
+  name: string;
+  description: string;
+  deadline: string;
+  remindBeforeMinutes: number | null;
+  priority: TaskPriority;
+  status: string;
+  tags: string[];
+  links: TaskLinkResponse[];
+  createdAt: string;
+  updatedAt: string;
+}
