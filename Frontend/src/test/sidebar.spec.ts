@@ -12,7 +12,13 @@ describe('Sidebar', () => {
             imports: [Sidebar],
             providers: [
                 provideRouter(routes),
-                { provide: AuthStateService, useValue: { ensureAuthenticated: () => of(true) } },
+                {
+                    provide: AuthStateService,
+                    useValue: {
+                        ensureAuthenticated: () => of(true),
+                        user: () => ({ id: 'user-1', email: 'orbit@example.com', username: 'orbit_user' }),
+                    },
+                },
             ],
         }).compileComponents();
     });
@@ -39,6 +45,14 @@ describe('Sidebar', () => {
         expect(agendaLink.classList.contains('nav-item-active')).toBe(true);
         expect(agendaLink.getAttribute('aria-current')).toBe('page');
         expect(calendarLink.classList.contains('nav-item-active')).toBe(false);
+    });
+
+    it('shows the signed-in username and derives the avatar initials from it', () => {
+        const fixture = TestBed.createComponent(Sidebar);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.profile-name').textContent.trim()).toBe('orbit_user');
+        expect(fixture.nativeElement.querySelector('.profile-avatar').textContent.trim()).toBe('OR');
     });
 
     it('marks Tasks as a non-interactive indicator on task creation routes', async () => {

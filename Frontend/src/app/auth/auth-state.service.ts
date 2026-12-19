@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, of, shareReplay, tap } from 'rxjs';
 import {
     AuthApiService,
+    AuthenticatedUser,
     AuthTokenResponse,
     LoginRequest,
 } from './auth-api.service';
@@ -11,9 +12,11 @@ export class AuthStateService {
     private readonly authApi = inject(AuthApiService);
     private readonly accessTokenState = signal<string | null>(null);
     private readonly accessTokenExpiresAt = signal(0);
+    private readonly authenticatedUserState = signal<AuthenticatedUser | null>(null);
     private refreshInFlight: Observable<boolean> | null = null;
 
     readonly accessToken = this.accessTokenState.asReadonly();
+    readonly user = this.authenticatedUserState.asReadonly();
     login(request: LoginRequest): Observable<AuthTokenResponse> {
         return this.authApi.login(request).pipe(tap((response) => this.acceptSession(response)));
     }
@@ -33,6 +36,7 @@ export class AuthStateService {
     clearSession(): void {
         this.accessTokenState.set(null);
         this.accessTokenExpiresAt.set(0);
+        this.authenticatedUserState.set(null);
     }
 
     private refreshSession(): Observable<boolean> {
@@ -57,6 +61,7 @@ export class AuthStateService {
     private acceptSession(response: AuthTokenResponse): void {
         this.accessTokenState.set(response.accessToken);
         this.accessTokenExpiresAt.set(Date.now() + response.expiresInSeconds * 1000);
+        this.authenticatedUserState.set(response.user);
     }
 
     private hasUsableAccessToken(): boolean {

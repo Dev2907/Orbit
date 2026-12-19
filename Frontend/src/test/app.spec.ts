@@ -11,7 +11,13 @@ describe('App', () => {
             imports: [App],
             providers: [
                 provideRouter(routes),
-                { provide: AuthStateService, useValue: { ensureAuthenticated: () => of(true) } },
+                {
+                    provide: AuthStateService,
+                    useValue: {
+                        ensureAuthenticated: () => of(true),
+                        user: () => ({ id: 'user-1', email: 'orbit@example.com', username: 'orbit_user' }),
+                    },
+                },
             ],
         }).compileComponents();
     });

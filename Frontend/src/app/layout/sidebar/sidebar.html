@@ -79,7 +79,7 @@
   </div>
 
   <div class="profile-card" aria-label="Signed-in user">
-    <span class="profile-avatar" aria-hidden="true">DR</span>
-    <span class="profile-name">Dev Reshamiya</span>
+    <span class="profile-avatar" aria-hidden="true">{{ userInitials() }}</span>
+    <span class="profile-name">{{ user()?.username ?? 'User' }}</span>
   </div>
 </aside>

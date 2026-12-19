@@ -40,6 +40,7 @@ describe('AuthStateService', () => {
         request.flush(session);
 
         expect(authState.accessToken()).toBe('access-token-value');
+        expect(authState.user()?.username).toBe('orbit_user');
     });
 
     it('restores an existing login by refreshing the HttpOnly cookie', () => {
@@ -53,6 +54,7 @@ describe('AuthStateService', () => {
 
         expect(restored).toBe(true);
         expect(authState.accessToken()).toBe('access-token-value');
+        expect(authState.user()?.username).toBe('orbit_user');
     });
 
     it('refreshes the session before allowing navigation when the access token has expired', () => {
@@ -83,5 +85,6 @@ describe('AuthStateService', () => {
 
         expect(restored).toBe(false);
         expect(authState.accessToken()).toBeNull();
+        expect(authState.user()).toBeNull();
     });
 });
