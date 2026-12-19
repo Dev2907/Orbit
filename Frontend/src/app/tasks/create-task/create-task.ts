@@ -37,6 +37,7 @@ export class CreateTaskPage {
     deadline: this.formBuilder.nonNullable.control('', Validators.required),
     remindBeforeMinutes: this.formBuilder.control<number | null>(30),
     priority: this.formBuilder.nonNullable.control<TaskPriority>(2),
+    completed: this.formBuilder.nonNullable.control(false),
     tags: this.formBuilder.nonNullable.control(''),
     links: this.formBuilder.array([this.createLinkGroup()]),
   });
@@ -160,6 +161,7 @@ export class CreateTaskPage {
       deadline: new Date(value.deadline).toISOString(),
       remindBeforeMinutes: value.remindBeforeMinutes,
       priority: value.priority,
+      completed: value.completed,
       tags: this.tags(),
       links: value.links
         .map((link) => ({ label: link.label.trim(), url: link.url.trim() }))

@@ -52,9 +52,6 @@ public class Task {
 	@Column(name = "status", nullable = false, columnDefinition = "text")
 	private String status = "OPEN";
 
-	@Column(name = "completed_at")
-	private Instant completedAt;
-
 	@Column(name = "archived_at")
 	private Instant archivedAt;
 
@@ -74,7 +71,8 @@ public class Task {
 			String description,
 			Instant deadline,
 			Integer remindBeforeMinutes,
-			Integer priority) {
+			Integer priority,
+			boolean completed) {
 		this.calendar = calendar;
 		this.createdBy = createdBy;
 		this.name = name;
@@ -82,6 +80,7 @@ public class Task {
 		this.deadline = deadline;
 		this.remindBeforeMinutes = remindBeforeMinutes;
 		this.priority = priority.shortValue();
+		this.status = completed ? "COMPLETED" : "OPEN";
 	}
 
 	@PrePersist

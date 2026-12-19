@@ -32,6 +32,8 @@ public record TaskCreateRequest(
 		@Max(value = 3, message = "Priority must be between 1 and 3.")
 		Integer priority,
 
+		Boolean completed,
+
 		@Size(max = 20, message = "A task can have up to 20 tags.")
 		List<@NotNull(message = "Tag names cannot be null.") @NotBlank(message = "Tag names cannot be blank.") @Size(max = 40, message = "Tag names must be 40 characters or fewer.") String> tags,
 
@@ -41,6 +43,7 @@ public record TaskCreateRequest(
 	public TaskCreateRequest {
 		name = name == null ? null : name.trim();
 		description = description == null ? null : description.trim();
+		completed = completed != null && completed;
 		tags = tags == null ? List.of() : tags.stream()
 				.map(tag -> tag == null ? null : tag.trim())
 				.distinct()

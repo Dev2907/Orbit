@@ -122,11 +122,30 @@ describe('CreateTaskPage', () => {
         deadline: new Date('2026-12-20T15:30').toISOString(),
         remindBeforeMinutes: 30,
         priority: 2,
+        completed: false,
         tags: ['study', 'exam'],
         links: [{ label: 'Obsidian note', url: 'https://github.com/example/notes' }],
       });
     expect(fixture.nativeElement.textContent).toContain('Task saved');
     expect(fixture.nativeElement.textContent).toContain('“Read chapter” was added to your calendar.');
+  });
+
+  it('sends a task as completed when the checkbox is selected', () => {
+    const fixture = TestBed.createComponent(CreateTaskPage);
+    fixture.detectChanges();
+    const setValue = (selector: string, value: string) => {
+      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+
+    setValue('#task-name', 'Read chapter');
+    setValue('#task-deadline', '2026-12-20T15:30');
+    (fixture.nativeElement.querySelector('#task-completed') as HTMLInputElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ completed: true }));
   });
 
   it('shows a connection error and leaves the form available to retry', () => {

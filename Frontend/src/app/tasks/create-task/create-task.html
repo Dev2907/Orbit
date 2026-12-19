@@ -95,6 +95,14 @@
           @if (incompleteLink()) { <p class="field-error">Enter both a label and URL for each link, or leave both blank.</p> }
           @if (canAddLink) { <button class="add-link" type="button" (click)="addLink()"><span aria-hidden="true">＋</span> Add link</button> }
         </section>
+
+        <div class="field-group">
+          <label class="field-label" for="task-completed">
+            <input id="task-completed" type="checkbox" formControlName="completed" />
+            Mark as completed
+          </label>
+          <p class="field-hint">Save this task with completed status.</p>
+        </div>
       </div>
 
       <footer class="form-actions">

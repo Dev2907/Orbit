@@ -125,6 +125,25 @@ class TaskControllerIntegrationTests {
 				.andExpect(jsonPath("$.fieldErrors.links").exists());
 	}
 
+	@Test
+	void createsTaskAsCompletedWhenRequested() throws Exception {
+		User user = createUser();
+		String request = validTaskRequest().replace("\"priority\":3,", "\"priority\":3,\"completed\":true,");
+
+		MvcResult result = mockMvc.perform(post("/api/tasks")
+					.header("Authorization", "Bearer " + accessToken(login(user)))
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(request))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("COMPLETED"))
+				.andReturn();
+
+		String taskId = result.getResponse().getContentAsString()
+				.replaceFirst(".*?\\\"id\\\":\\\"([^\\\"]+)\\\".*", "$1");
+		Task task = taskRepository.findById(UUID.fromString(taskId)).orElseThrow();
+		assertEquals("COMPLETED", task.getStatus());
+	}
+
 	private User createUser() {
 		String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
 		return userRepository.saveAndFlush(new User(

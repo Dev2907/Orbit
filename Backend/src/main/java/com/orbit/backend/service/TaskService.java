@@ -62,7 +62,8 @@ public class TaskService {
 				request.description() == null || request.description().isBlank() ? null : request.description(),
 				request.deadline(),
 				request.remindBeforeMinutes(),
-				request.priority()));
+				request.priority(),
+				request.completed()));
 
 		List<TaskLink> links = request.links().stream()
 				.map(link -> new TaskLink(task, link.label(), link.url()))

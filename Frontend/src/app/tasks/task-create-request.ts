@@ -11,6 +11,7 @@ export interface TaskCreateRequest {
   deadline: string;
   remindBeforeMinutes: number | null;
   priority: TaskPriority;
+  completed: boolean;
   tags: string[];
   links: TaskLinkRequest[];
 }
