@@ -1,7 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TaskCreateRequest, TaskPriority } from '../task-create-request';
+import { TaskApiService } from '../task-api.service';
 import { TaskRequestStore } from '../task-request-store';
 
 @Component({
@@ -13,11 +14,21 @@ import { TaskRequestStore } from '../task-request-store';
 export class CreateTaskPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly taskApi = inject(TaskApiService);
   private readonly requestStore = inject(TaskRequestStore);
   protected readonly submitted = signal(false);
   protected readonly incompleteLink = signal(false);
   protected readonly tags = signal<string[]>([]);
   protected readonly tagDraft = signal('');
+  protected readonly availableTags = signal<string[]>([]);
+  protected readonly tagSuggestions = computed(() => {
+    const query = this.tagDraft().trim().toLocaleLowerCase();
+    if (!query) return [];
+    const selected = new Set(this.tags().map((tag) => tag.toLocaleLowerCase()));
+    return this.availableTags()
+      .filter((tag) => tag.toLocaleLowerCase().includes(query) && !selected.has(tag.toLocaleLowerCase()))
+      .slice(0, 6);
+  });
   protected readonly form = this.formBuilder.group({
     name: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(120)]),
     description: this.formBuilder.nonNullable.control('', Validators.maxLength(2000)),
@@ -28,11 +39,21 @@ export class CreateTaskPage {
     links: this.formBuilder.array([this.createLinkGroup()]),
   });
 
+  constructor() {
+    this.taskApi.getTags().subscribe({
+      next: (tags) => this.availableTags.set(tags),
+      error: () => this.availableTags.set([]),
+    });
+  }
+
   protected get links() { return this.form.controls.links; }
 
   protected addLink(): void {
+    if (!this.canAddLink) return;
     this.links.push(this.createLinkGroup());
   }
+
+  protected get canAddLink(): boolean { return this.links.length < 3; }
 
   protected removeLink(index: number): void {
     this.links.removeAt(index);
@@ -42,9 +63,24 @@ export class CreateTaskPage {
     this.tagDraft.set((event.target as HTMLInputElement).value);
   }
 
+  protected selectTag(tag: string): void {
+    this.tags.update((tags) => tags.some((item) => item.toLocaleLowerCase() === tag.toLocaleLowerCase())
+      ? tags
+      : [...tags, tag]);
+    this.tagDraft.set('');
+  }
+
   protected addTags(): void {
     const newTags = this.tagDraft().split(',').map((tag) => tag.trim()).filter(Boolean);
-    this.tags.update((tags) => [...new Set([...tags, ...newTags])]);
+    this.tags.update((tags) => {
+      const selected = new Set(tags.map((tag) => tag.toLocaleLowerCase()));
+      return [...tags, ...newTags.filter((tag) => {
+        const key = tag.toLocaleLowerCase();
+        if (selected.has(key)) return false;
+        selected.add(key);
+        return true;
+      })];
+    });
     this.tagDraft.set('');
   }
 

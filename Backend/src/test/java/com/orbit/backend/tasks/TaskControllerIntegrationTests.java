@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -68,6 +69,7 @@ class TaskControllerIntegrationTests {
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(validTaskRequest()))
 				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/tasks/tags")).andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -99,6 +101,10 @@ class TaskControllerIntegrationTests {
 		assertEquals(1, taskLinkRepository.findAllByTask_IdOrderByCreatedAtAsc(task.getId()).size());
 		assertEquals(2, taskTagRepository.countByTaskId(task.getId()));
 		assertEquals(2, tagRepository.countByCalendar_Id(calendar.getId()));
+		mockMvc.perform(get("/api/tasks/tags").header("Authorization", "Bearer " + accessToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0]").value("Exam"))
+				.andExpect(jsonPath("$[1]").value("Study"));
 	}
 
 	@Test

@@ -35,8 +35,9 @@ select.text-field { cursor: pointer; }
 .priority-medium input:checked + span { border-color: #a390f8; color: #b6a8ff; }
 .priority-high input:checked + span { border-color: #e9ad42; color: #f1bb4b; }
 .priority-choice:focus-within span { outline: 2px solid #8fc7ff; outline-offset: 2px; }
-.tag-editor { display: flex; min-height: 44px; flex-wrap: wrap; align-items: center; gap: 7px; padding: 5px 9px; border: 1px solid #29384b; border-radius: 8px; background: #182130; }
+.tag-editor { position: relative; display: flex; min-height: 44px; flex-wrap: wrap; align-items: center; gap: 7px; padding: 5px 9px; border: 1px solid #29384b; border-radius: 8px; background: #182130; }
 .tag-editor:focus-within { border-color: #63adf5; }
+.tag-suggestions { position: absolute; z-index: 5; top: 100%; right: 0; left: 0; border: 1px solid #30435c; }
 .tag-chip { display: inline-flex; min-height: 27px; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #63adf5; border-radius: 16px; color: #75b9fa; font-size: 12px; }
 .tag-chip button { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; }
 .tag-chip:nth-of-type(even) { border-color: #9d89ee; color: #b6a8ff; }

@@ -102,6 +102,15 @@ public class TaskService {
 				task.getUpdatedAt());
 	}
 
+	@Transactional(readOnly = true)
+	public List<String> getTags(User user) {
+		return calendarRepository.findFirstByOwner_IdOrderByCreatedAtAsc(user.getId())
+				.map(calendar -> tagRepository.findAllByCalendar_IdOrderByNameAsc(calendar.getId()).stream()
+						.map(Tag::getName)
+						.toList())
+				.orElseGet(List::of);
+	}
+
 	private OrbitCalendar createPersonalCalendar(User user) {
 		OrbitCalendar calendar = calendarRepository.save(new OrbitCalendar(user, DEFAULT_CALENDAR_NAME, DEFAULT_TIME_ZONE));
 		membershipRepository.save(new CalendarMembership(calendar.getId(), user.getId(), "OWNER"));

@@ -65,7 +65,14 @@
             @for (tag of tags(); track tag) {
               <span class="tag-chip">{{ tag }}<button type="button" [attr.aria-label]="'Remove ' + tag + ' tag'" (click)="removeTag(tag)">×</button></span>
             }
-            <input id="tag-entry" class="tag-input" [value]="tagDraft()" (input)="updateTagDraft($event)" (keydown.enter)="$event.preventDefault(); addTags()" (keydown.comma)="$event.preventDefault(); addTags()" (blur)="addTags()" placeholder="＋ Add a tag" autocomplete="off" />
+            <input id="tag-entry" class="tag-input" role="combobox" aria-autocomplete="list" aria-controls="tag-suggestions" [attr.aria-expanded]="tagSuggestions().length > 0" [value]="tagDraft()" (input)="updateTagDraft($event)" (keydown.enter)="$event.preventDefault(); addTags()" (keydown.comma)="$event.preventDefault(); addTags()" (blur)="addTags()" placeholder="＋ Add a tag" autocomplete="off" />
+            @if (tagSuggestions().length > 0) {
+              <div id="tag-suggestions" class="tag-suggestions" role="listbox" aria-label="Matching tags">
+                @for (suggestion of tagSuggestions(); track suggestion) {
+                  <button class="add-link" type="button" role="option" aria-selected="false" (mousedown)="$event.preventDefault()" (click)="selectTag(suggestion)">{{ suggestion }}</button>
+                }
+              </div>
+            }
           </div>
           <p class="field-hint">Press Enter or comma to add each tag.</p>
         </div>
@@ -83,7 +90,7 @@
             </div>
           }
           @if (incompleteLink()) { <p class="field-error">Enter both a label and URL for each link, or leave both blank.</p> }
-          <button class="add-link" type="button" (click)="addLink()"><span aria-hidden="true">＋</span> Add link</button>
+          @if (canAddLink) { <button class="add-link" type="button" (click)="addLink()"><span aria-hidden="true">＋</span> Add link</button> }
         </section>
       </div>
 
