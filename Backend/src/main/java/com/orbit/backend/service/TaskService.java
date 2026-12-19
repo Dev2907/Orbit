@@ -9,7 +9,9 @@ import com.orbit.backend.entity.Task;
 import com.orbit.backend.entity.TaskLink;
 import com.orbit.backend.entity.TaskTag;
 import com.orbit.backend.entity.User;
+import com.orbit.backend.exception.EventUnavailableException;
 import com.orbit.backend.repository.CalendarMembershipRepository;
+import com.orbit.backend.repository.EventRepository;
 import com.orbit.backend.repository.OrbitCalendarRepository;
 import com.orbit.backend.repository.TagRepository;
 import com.orbit.backend.repository.TaskLinkRepository;
@@ -34,6 +36,7 @@ public class TaskService {
 	private final TaskLinkRepository taskLinkRepository;
 	private final TagRepository tagRepository;
 	private final TaskTagRepository taskTagRepository;
+	private final EventRepository eventRepository;
 
 	public TaskService(
 			OrbitCalendarRepository calendarRepository,
@@ -41,23 +44,30 @@ public class TaskService {
 			TaskRepository taskRepository,
 			TaskLinkRepository taskLinkRepository,
 			TagRepository tagRepository,
-			TaskTagRepository taskTagRepository) {
+			TaskTagRepository taskTagRepository,
+			EventRepository eventRepository) {
 		this.calendarRepository = calendarRepository;
 		this.membershipRepository = membershipRepository;
 		this.taskRepository = taskRepository;
 		this.taskLinkRepository = taskLinkRepository;
 		this.tagRepository = tagRepository;
 		this.taskTagRepository = taskTagRepository;
+		this.eventRepository = eventRepository;
 	}
 
 	@Transactional
 	public TaskResponse create(TaskCreateRequest request, User user) {
 		OrbitCalendar calendar = calendarRepository.findFirstByOwner_IdOrderByCreatedAtAsc(user.getId())
 				.orElseGet(() -> createPersonalCalendar(user));
+		if (request.eventId() != null
+				&& !eventRepository.existsByIdAndCalendar_IdAndArchivedAtIsNull(request.eventId(), calendar.getId())) {
+			throw new EventUnavailableException();
+		}
 
 		Task task = taskRepository.save(new Task(
 				calendar,
 				user,
+				request.eventId(),
 				request.name(),
 				request.description() == null || request.description().isBlank() ? null : request.description(),
 				request.deadline(),
@@ -91,6 +101,7 @@ public class TaskService {
 		return new TaskResponse(
 				task.getId(),
 				calendar.getId(),
+				task.getEventId(),
 				task.getName(),
 				task.getDescription(),
 				task.getDeadline(),

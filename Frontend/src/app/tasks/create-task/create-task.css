@@ -8,7 +8,19 @@
 .task-form, .schedule-card, .reminder-card { border: 1px solid #28364a; border-radius: 13px; background: #131a26; }
 .task-form { min-width: 0; overflow: hidden; }
 .form-main { display: grid; gap: 14px; padding: 22px 23px 18px; }
+.name-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; }
 .optional-field { color: #71839a; font-size: inherit; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.event-picker { position: relative; }
+.event-entry-row { position: relative; }
+.event-entry-row .text-field { padding-right: 38px; }
+.clear-event { position: absolute; top: 50%; right: 9px; width: 25px; height: 25px; padding: 0; transform: translateY(-50%); border: 0; border-radius: 5px; background: transparent; color: #91a3ba; cursor: pointer; font-size: 18px; }
+.clear-event:hover { background: #263448; color: #e8f0fa; }
+.event-suggestions { position: absolute; z-index: 5; top: calc(100% + 5px); right: 0; left: 0; overflow: hidden; border: 1px solid #30435c; border-radius: 8px; background: #131a26; box-shadow: 0 10px 24px rgb(0 0 0 / 40%); }
+.event-suggestion { display: flex; width: 100%; min-height: 46px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 6px 12px; border: 0; border-bottom: 1px solid #263448; background: #131a26; color: #dce8f5; cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
+.event-suggestion:last-child { border-bottom: 0; }
+.event-suggestion:hover, .event-suggestion:focus-visible { outline: none; background: #1d2b3d; color: #8bc7ff; }
+.event-suggestion small { color: #91a3ba; font-size: 11px; }
+.event-empty { margin: 0; padding: 10px 12px; border: 1px solid #30435c; border-radius: 8px; background: #131a26; color: #91a3ba; font-size: 12px; }
 .description-field { display: block; min-height: 68px; padding-top: 10px; padding-bottom: 10px; resize: vertical; line-height: 1.45; }
 .priority-field { min-width: 0; margin: 0; padding: 0; border: 0; }
 .priority-field legend { padding: 0; }
@@ -24,6 +36,16 @@
 .tag-suggestion { display: flex; width: 100%; min-height: 38px; align-items: center; padding: 0 12px; border: 0; border-bottom: 1px solid #263448; background: #131a26; color: #dce8f5; cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
 .tag-suggestion:last-child { border-bottom: 0; }
 .tag-suggestion:hover, .tag-suggestion:focus-visible { outline: none; background: #1d2b3d; color: #8bc7ff; }
+.completion-option { position: relative; display: flex; min-height: 45px; align-items: center; gap: 8px; box-sizing: border-box; margin-top: 21px; padding: 0 11px; border: 1px solid #29384b; border-radius: 8px; background: #182130; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.completion-option:hover { border-color: #40516a; background: #1b2737; }
+.completion-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.completion-check { display: grid; width: 18px; height: 18px; flex: 0 0 18px; place-items: center; box-sizing: border-box; border: 1.5px solid #60738c; border-radius: 5px; background: #111a27; color: #09111c; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+.completion-check::after { width: 9px; height: 5px; border-bottom: 2px solid currentColor; border-left: 2px solid currentColor; content: ""; opacity: 0; transform: translateY(-1px) rotate(-45deg); }
+.completion-input:checked + .completion-check { border-color: #63adf5; background: #63adf5; }
+.completion-input:checked + .completion-check::after { opacity: 1; }
+.completion-input:focus-visible + .completion-check { outline: 2px solid #a4d2ff; outline-offset: 3px; }
+.completion-title { color: #dce8f5; font-size: 12px; font-weight: 650; line-height: 1.25; }
+.completion-input:checked ~ .completion-title { color: #8bc7ff; }
 .link-row { display: grid; grid-template-columns: minmax(110px, .78fr) minmax(140px, 1.22fr) 25px; align-items: center; gap: 7px; margin-bottom: 7px; }
 .link-row .text-field { min-height: 42px; }
 .remove-link { width: 25px; height: 30px; border: 0; border-radius: 5px; background: transparent; color: #91a3ba; cursor: pointer; font-size: 16px; }
@@ -56,6 +78,7 @@
   .task-layout { display: block; }
   .task-form { overflow: visible; border: 0; border-radius: 0; background: transparent; }
   .form-main { gap: 12px; padding: 0; }
+  .completion-option { margin-top: 20px; padding: 0 9px; }
   .description-field { min-height: 50px; }
   .priority-choice { min-width: 78px; flex: 1; }
   .priority-choice span { min-height: 33px; font-size: 11px; }

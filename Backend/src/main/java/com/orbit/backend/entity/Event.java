@@ -121,6 +121,10 @@ public class Event {
 		return remindBeforeMinutes;
 	}
 
+	public Instant getArchivedAt() {
+		return archivedAt;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}

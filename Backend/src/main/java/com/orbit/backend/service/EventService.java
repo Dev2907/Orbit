@@ -115,9 +115,14 @@ public class EventService {
 }
 
 	@Transactional(readOnly = true)
-	public List<EventOptionResponse> getAvailableEvents(User user) {
+	public List<EventOptionResponse> searchAvailableEvents(User user, String query) {
+		String normalizedQuery = query == null ? "" : query.trim();
+		if (normalizedQuery.isEmpty()) {
+			return List.of();
+		}
+		String searchTerm = normalizedQuery.length() > 100 ? normalizedQuery.substring(0, 100) : normalizedQuery;
 		return calendarRepository.findFirstByOwner_IdOrderByCreatedAtAsc(user.getId())
-				.map(calendar -> eventRepository.findAllByCalendar_IdAndArchivedAtIsNullOrderByStartsAtAsc(calendar.getId()).stream()
+				.map(calendar -> eventRepository.searchSelectableEvents(calendar.getId(), searchTerm).stream()
 						.map(event -> new EventOptionResponse(
 							event.getId(), event.getName(), event.getStartsAt(), event.getEndsAt()))
 						.toList())

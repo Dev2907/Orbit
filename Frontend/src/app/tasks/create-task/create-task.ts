@@ -1,11 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { RouterLink } from '@angular/router';
 import { TaskCreateRequest, TaskPriority, TaskResponse } from '../task-create-request';
 import { TaskApiService } from '../task-api.service';
+import { EventApiService } from '../../events/event-api.service';
+import { EventOption } from '../../events/event-option';
+import { catchError, distinctUntilChanged, finalize, of, Subject, switchMap, timer } from 'rxjs';
 
 @Component({
   selector: 'orbit-create-task',
@@ -17,6 +20,7 @@ export class CreateTaskPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly taskApi = inject(TaskApiService);
+  private readonly eventApi = inject(EventApiService);
   protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   protected readonly createdTask = signal<TaskResponse | null>(null);
@@ -24,6 +28,17 @@ export class CreateTaskPage {
   protected readonly tags = signal<string[]>([]);
   protected readonly tagDraft = signal('');
   protected readonly availableTags = signal<string[]>([]);
+  protected readonly availableEvents = signal<EventOption[]>([]);
+  protected readonly eventLoadError = signal(false);
+  protected readonly eventLoading = signal(false);
+  protected readonly eventDraft = signal('');
+  protected readonly selectedEvent = signal<EventOption | null>(null);
+  private readonly eventSearchTerms = new Subject<string>();
+  protected readonly eventSuggestions = computed(() => {
+    const query = this.eventDraft().trim().toLocaleLowerCase();
+    if (!query || this.selectedEvent()) return [];
+    return this.availableEvents().slice(0, 6);
+  });
   protected readonly tagSuggestions = computed(() => {
     const query = this.tagDraft().trim().toLocaleLowerCase();
     if (!query) return [];
@@ -52,6 +67,26 @@ export class CreateTaskPage {
       next: (tags) => this.availableTags.set(tags),
       error: () => this.availableTags.set([]),
     });
+    this.eventSearchTerms.pipe(
+      distinctUntilChanged(),
+      switchMap((query) => {
+        if (!query) {
+          this.eventLoading.set(false);
+          return of([] as EventOption[]);
+        }
+        this.eventLoading.set(true);
+        this.eventLoadError.set(false);
+        return timer(250).pipe(
+          switchMap(() => this.eventApi.searchSelectableEvents(query)),
+          catchError(() => {
+            this.eventLoadError.set(true);
+            return of([] as EventOption[]);
+          }),
+          finalize(() => this.eventLoading.set(false)),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe((events) => this.availableEvents.set(events));
   }
 
   protected get links() { return this.form.controls.links; }
@@ -94,6 +129,38 @@ export class CreateTaskPage {
 
   protected removeTag(tagToRemove: string): void {
     this.tags.update((tags) => tags.filter((tag) => tag !== tagToRemove));
+  }
+
+  protected updateEventDraft(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.eventDraft.set(value);
+    if (this.selectedEvent()?.name !== value) this.selectedEvent.set(null);
+    this.availableEvents.set([]);
+    this.eventLoadError.set(false);
+    this.eventSearchTerms.next(value.trim());
+  }
+
+  protected selectEvent(event: EventOption): void {
+    this.selectedEvent.set(event);
+    this.eventDraft.set(event.name);
+  }
+
+  protected selectFirstEventSuggestion(keyboardEvent: Event): void {
+    const firstSuggestion = this.eventSuggestions()[0];
+    if (!firstSuggestion) return;
+    keyboardEvent.preventDefault();
+    this.selectEvent(firstSuggestion);
+  }
+
+  protected clearSelectedEvent(): void {
+    this.selectedEvent.set(null);
+    this.eventDraft.set('');
+    this.availableEvents.set([]);
+    this.eventSearchTerms.next('');
+  }
+
+  protected formatEventDate(value: string): string {
+    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(value));
   }
 
   protected get deadlineDay(): string {
@@ -160,6 +227,7 @@ export class CreateTaskPage {
     const request: TaskCreateRequest = {
       name: value.name.trim(),
       description: value.description.trim(),
+      eventId: this.selectedEvent()?.id ?? null,
       deadline: value.deadline ? new Date(value.deadline).toISOString() : null,
       remindBeforeMinutes: value.deadline ? value.remindBeforeMinutes : null,
       priority: value.priority,

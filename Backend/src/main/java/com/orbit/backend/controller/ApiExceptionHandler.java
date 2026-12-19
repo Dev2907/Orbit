@@ -2,6 +2,7 @@ package com.orbit.backend.controller;
 
 import com.orbit.backend.dto.ApiErrorResponse;
 import com.orbit.backend.exception.AccountAlreadyExistsException;
+import com.orbit.backend.exception.EventUnavailableException;
 import com.orbit.backend.exception.EventTimeRangeException;
 import com.orbit.backend.exception.InvalidAuthOriginException;
 import com.orbit.backend.exception.InvalidCredentialsException;
@@ -34,16 +35,22 @@ public class ApiExceptionHandler {
 				.body(new ApiErrorResponse("REFRESH_TOKEN_INVALID", "Refresh token is invalid or expired.", Map.of()));
 	}
 
-	@ExceptionHandler(EventTimeRangeException.class)
-	public ResponseEntity<ApiErrorResponse> handleEventTimeRange(EventTimeRangeException exception) {
-		return ResponseEntity.badRequest()
-				.body(new ApiErrorResponse("INVALID_EVENT_TIME_RANGE", exception.getMessage(), Map.of("endsAt", exception.getMessage())));
-	}
-
 	@ExceptionHandler(InvalidAuthOriginException.class)
 	public ResponseEntity<ApiErrorResponse> handleInvalidAuthOrigin(InvalidAuthOriginException exception) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN)
 				.body(new ApiErrorResponse("ORIGIN_NOT_ALLOWED", "This request origin is not allowed.", Map.of()));
+	}
+
+	@ExceptionHandler(EventUnavailableException.class)
+	public ResponseEntity<ApiErrorResponse> handleEventUnavailable(EventUnavailableException exception) {
+		return ResponseEntity.badRequest()
+				.body(new ApiErrorResponse("EVENT_UNAVAILABLE", exception.getMessage(), Map.of("eventId", exception.getMessage())));
+	}
+
+	@ExceptionHandler(EventTimeRangeException.class)
+	public ResponseEntity<ApiErrorResponse> handleEventTimeRange(EventTimeRangeException exception) {
+		return ResponseEntity.badRequest()
+				.body(new ApiErrorResponse("INVALID_EVENT_TIME_RANGE", exception.getMessage(), Map.of("endsAt", exception.getMessage())));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

@@ -1,3 +1,5 @@
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email TEXT NOT NULL,
@@ -64,6 +66,10 @@ CREATE TABLE events (
 
 CREATE INDEX idx_events_calendar_start_active
     ON events (calendar_id, starts_at)
+    WHERE archived_at IS NULL;
+
+CREATE INDEX idx_events_active_name_trgm
+    ON events USING GIN (name gin_trgm_ops)
     WHERE archived_at IS NULL;
 
 CREATE INDEX idx_events_created_by_user ON events (created_by_user_id);

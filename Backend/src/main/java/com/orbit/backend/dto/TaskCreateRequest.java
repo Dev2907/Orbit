@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public record TaskCreateRequest(
 		@NotBlank(message = "Enter a task name.")
@@ -19,6 +20,8 @@ public record TaskCreateRequest(
 
 		@Size(max = 2000, message = "Description must be 2000 characters or fewer.")
 		String description,
+
+		UUID eventId,
 
 		Instant deadline,
 
