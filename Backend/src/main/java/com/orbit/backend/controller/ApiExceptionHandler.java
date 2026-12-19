@@ -2,6 +2,7 @@ package com.orbit.backend.controller;
 
 import com.orbit.backend.dto.ApiErrorResponse;
 import com.orbit.backend.exception.AccountAlreadyExistsException;
+import com.orbit.backend.exception.EventTimeRangeException;
 import com.orbit.backend.exception.InvalidAuthOriginException;
 import com.orbit.backend.exception.InvalidCredentialsException;
 import com.orbit.backend.exception.InvalidRefreshTokenException;
@@ -31,6 +32,12 @@ public class ApiExceptionHandler {
 	public ResponseEntity<ApiErrorResponse> handleInvalidRefreshToken(InvalidRefreshTokenException exception) {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 				.body(new ApiErrorResponse("REFRESH_TOKEN_INVALID", "Refresh token is invalid or expired.", Map.of()));
+	}
+
+	@ExceptionHandler(EventTimeRangeException.class)
+	public ResponseEntity<ApiErrorResponse> handleEventTimeRange(EventTimeRangeException exception) {
+		return ResponseEntity.badRequest()
+				.body(new ApiErrorResponse("INVALID_EVENT_TIME_RANGE", exception.getMessage(), Map.of("endsAt", exception.getMessage())));
 	}
 
 	@ExceptionHandler(InvalidAuthOriginException.class)

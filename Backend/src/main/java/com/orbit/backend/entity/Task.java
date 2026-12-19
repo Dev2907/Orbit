@@ -67,6 +67,7 @@ public class Task {
 	public Task(
 			OrbitCalendar calendar,
 			User createdBy,
+			UUID eventId,
 			String name,
 			String description,
 			Instant deadline,
@@ -75,6 +76,7 @@ public class Task {
 			boolean completed) {
 		this.calendar = calendar;
 		this.createdBy = createdBy;
+		this.eventId = eventId;
 		this.name = name;
 		this.description = description;
 		this.deadline = deadline;

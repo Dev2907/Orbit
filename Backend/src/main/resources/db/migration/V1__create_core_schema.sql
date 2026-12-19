@@ -54,7 +54,6 @@ CREATE TABLE events (
     details TEXT,
     starts_at TIMESTAMPTZ NOT NULL,
     ends_at TIMESTAMPTZ NOT NULL,
-    all_day BOOLEAN NOT NULL DEFAULT FALSE,
     remind_before_minutes INTEGER CHECK (remind_before_minutes IS NULL OR remind_before_minutes >= 0),
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,

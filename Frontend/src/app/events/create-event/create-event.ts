@@ -175,13 +175,14 @@ export class CreateEventPage {
     if (this.form.invalid) return;
 
     const value = this.form.getRawValue();
+    const allDay = value.startsAt.length === 10 && value.endsAt.length === 10;
     const hasIncompleteLink = value.links.some(({ label, url }) => Boolean(label.trim()) !== Boolean(url.trim()));
     this.incompleteLink.set(hasIncompleteLink);
     if (hasIncompleteLink) return;
 
     let startsAt: Date;
     let endsAt: Date;
-    if (value.allDay) {
+    if (allDay) {
       startsAt = this.toLocalDateTime(value.startsAt.slice(0, 10), '00:00');
       endsAt = this.toLocalDateTime(value.endsAt.slice(0, 10), '23:59:59.999');
     } else {
@@ -198,7 +199,7 @@ export class CreateEventPage {
       details: value.details.trim(),
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
-      allDay: value.allDay,
+      allDay,
       remindBeforeMinutes: value.remindBeforeMinutes,
       tags: this.tags(),
       prepTasks: this.prepTasks(),
