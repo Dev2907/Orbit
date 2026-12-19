@@ -1,0 +1,170 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { CreateTaskPage } from '../app/tasks/create-task/create-task';
+import { TaskApiService } from '../app/tasks/task-api.service';
+import { TaskResponse } from '../app/tasks/task-create-request';
+import { of, throwError } from 'rxjs';
+
+describe('CreateTaskPage', () => {
+  const savedTask: TaskResponse = {
+    id: 'task-1',
+    calendarId: 'calendar-1',
+    name: 'Read chapter',
+    description: '',
+    deadline: '2026-12-20T10:00:00Z',
+    remindBeforeMinutes: 30,
+    priority: 2,
+    status: 'ACTIVE',
+    tags: ['study', 'exam'],
+    links: [],
+    createdAt: '2026-12-19T10:00:00Z',
+    updatedAt: '2026-12-19T10:00:00Z',
+  };
+  let createTask: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    createTask = vi.fn(() => of(savedTask));
+    await TestBed.configureTestingModule({
+      imports: [CreateTaskPage],
+      providers: [
+        provideRouter([]),
+        { provide: TaskApiService, useValue: { getTags: () => of(['Exam', 'Study', 'Project']), createTask } },
+      ],
+    }).compileComponents();
+  });
+
+  it('requires a name and deadline before sending a request', () => {
+    const fixture = TestBed.createComponent(CreateTaskPage);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(createTask).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Enter a task name.');
+    expect(fixture.nativeElement.textContent).toContain('Choose a deadline.');
+  });
+
+  it('allows no more than three link entries', () => {
+    const fixture = TestBed.createComponent(CreateTaskPage);
+    fixture.detectChanges();
+
+    const addLinkButton = () => fixture.nativeElement.querySelector('.add-link') as HTMLButtonElement | null;
+    addLinkButton()?.click();
+    fixture.detectChanges();
+    addLinkButton()?.click();
+    fixture.detectChanges();
+    addLinkButton()?.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.link-row')).toHaveLength(3);
+    expect(addLinkButton()).toBeNull();
+  });
+
+  it('shows the time remaining after a deadline is selected', () => {
+    const fixture = TestBed.createComponent(CreateTaskPage);
+    fixture.detectChanges();
+    const deadline = fixture.nativeElement.querySelector('#task-deadline') as HTMLInputElement;
+    const twoDaysFromNow = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000 + 2 * 60 * 60 * 1000);
+    twoDaysFromNow.setSeconds(0, 0);
+    deadline.value = [
+      twoDaysFromNow.getFullYear(),
+      String(twoDaysFromNow.getMonth() + 1).padStart(2, '0'),
+      String(twoDaysFromNow.getDate()).padStart(2, '0'),
+    ].join('-') + `T${String(twoDaysFromNow.getHours()).padStart(2, '0')}:${String(twoDaysFromNow.getMinutes()).padStart(2, '0')}`;
+    deadline.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Time till deadline');
+    expect(fixture.nativeElement.textContent).toContain('2d');
+  });
+
+  it('shows matching saved tags and adds a selected suggestion', () => {
+    const fixture = TestBed.createComponent(CreateTaskPage);
+    fixture.detectChanges();
+    const tagInput = fixture.nativeElement.querySelector('#tag-entry') as HTMLInputElement;
+    tagInput.value = 'stu';
+    tagInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('[role="option"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[role="option"]').textContent).toContain('Study');
+    (fixture.nativeElement.querySelector('[role="option"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.tag-chip').textContent).toContain('Study');
+    expect(fixture.nativeElement.querySelectorAll('[role="option"]')).toHaveLength(0);
+  });
+
+  it('sends a normalized task request to the API and displays the created task', () => {
+    const fixture = TestBed.createComponent(CreateTaskPage);
+    fixture.detectChanges();
+    const setValue = (selector: string, value: string) => {
+      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+
+    setValue('#task-name', '  Read chapter  ');
+    setValue('#task-deadline', '2026-12-20T15:30');
+    setValue('#tag-entry', ' study, exam, study ');
+    fixture.nativeElement.querySelector('#tag-entry').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    setValue('#link-label-0', 'Obsidian note');
+    setValue('#link-url-0', 'https://github.com/example/notes');
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(createTask).toHaveBeenCalledWith({
+        name: 'Read chapter',
+        description: '',
+        deadline: new Date('2026-12-20T15:30').toISOString(),
+        remindBeforeMinutes: 30,
+        priority: 2,
+        completed: false,
+        tags: ['study', 'exam'],
+        links: [{ label: 'Obsidian note', url: 'https://github.com/example/notes' }],
+      });
+    expect(fixture.nativeElement.textContent).toContain('Task saved');
+    expect(fixture.nativeElement.textContent).toContain('“Read chapter” was added to your calendar.');
+  });
+
+  it('sends a task as completed when the checkbox is selected', () => {
+    const fixture = TestBed.createComponent(CreateTaskPage);
+    fixture.detectChanges();
+    const setValue = (selector: string, value: string) => {
+      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+
+    setValue('#task-name', 'Read chapter');
+    setValue('#task-deadline', '2026-12-20T15:30');
+    (fixture.nativeElement.querySelector('#task-completed') as HTMLInputElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ completed: true }));
+  });
+
+  it('shows a connection error and leaves the form available to retry', () => {
+    createTask.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const fixture = TestBed.createComponent(CreateTaskPage);
+    fixture.detectChanges();
+    const setValue = (selector: string, value: string) => {
+      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+
+    setValue('#task-name', 'Read chapter');
+    setValue('#task-deadline', '2026-12-20T15:30');
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Could not reach the server');
+    expect((fixture.nativeElement.querySelector('#task-name') as HTMLInputElement).disabled).toBe(false);
+  });
+});

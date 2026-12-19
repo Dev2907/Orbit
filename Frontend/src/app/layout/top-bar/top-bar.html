@@ -40,10 +40,10 @@
 
       @if (openPopover() === 'new') {
         <div class="popover create-menu" id="orbit-create-menu" aria-label="Create new">
-          <button type="button" class="menu-item" disabled>
+          <a class="menu-item" routerLink="/tasks/new" (click)="closePopover()">
             <span class="menu-item-icon task-icon" aria-hidden="true">✓</span>
             <span>New task</span>
-          </button>
+          </a>
           <button type="button" class="menu-item" disabled>
             <span class="menu-item-icon event-icon" aria-hidden="true">◷</span>
             <span>New event</span>

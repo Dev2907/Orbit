@@ -1,14 +1,1 @@
-<div class="app-shell">
-  <orbit-sidebar
-    [activeSection]="activeSection()"
-    (sectionSelected)="activeSection.set($event)"
-  />
-  <main class="workspace" aria-label="Orbit workspace">
-    <orbit-top-bar />
-    <header class="workspace-header">
-      <span class="workspace-eyebrow">Your space</span>
-      <h1>{{ activeSection() }}</h1>
-    </header>
-    <router-outlet />
-  </main>
-</div>
+<router-outlet />

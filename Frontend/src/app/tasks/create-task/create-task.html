@@ -1,0 +1,138 @@
+<section class="task-page" aria-labelledby="create-task-title">
+  <header class="task-page-heading">
+    <a class="mobile-cancel" href="/" (click)="$event.preventDefault(); cancel()">‹ <span>Cancel</span></a>
+    <div>
+      <h1 id="create-task-title"><span class="desktop-title">Create a task</span><span class="mobile-title">New task</span></h1>
+      <p class="intro"><span class="desktop-intro">Capture the next action with its deadline, links, and reminder.</span><span class="mobile-intro">Add a deadline, reminders, and helpful links.</span></p>
+    </div>
+  </header>
+
+  <nav class="item-switch" aria-label="Choose what to create">
+    <button type="button" disabled aria-label="Event creation is not available yet"><span>○</span> Event</button>
+    <button type="button" class="selected" aria-current="page"><span>◉</span> Task</button>
+  </nav>
+
+  @if (createdTask(); as task) {
+    <div class="success-message" role="status">
+      <span aria-hidden="true">✓</span>
+      <div><strong>Task saved</strong><p>“{{ task.name }}” was added to your calendar.</p></div>
+    </div>
+  }
+  @if (saveError()) {
+    <p class="field-error" role="alert">{{ saveError() }}</p>
+  }
+
+  <div class="task-layout">
+    <form class="task-form" [formGroup]="form" (ngSubmit)="saveTask()">
+      <div class="form-main">
+        <div class="field-group">
+          <label class="field-label" for="task-name">Task name</label>
+          <input id="task-name" class="text-field" formControlName="name" maxlength="120" placeholder="Name this task" autocomplete="off" />
+          @if (form.controls.name.touched && form.controls.name.hasError('required')) { <p class="field-error">Enter a task name.</p> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="task-description">Description</label>
+          <textarea id="task-description" class="text-field description-field" formControlName="description" maxlength="2000" placeholder="Add details about this task"></textarea>
+        </div>
+
+        <div class="two-column-fields">
+          <div class="field-group">
+            <label class="field-label" for="task-deadline">Deadline</label>
+            <input id="task-deadline" class="text-field" type="datetime-local" formControlName="deadline" />
+            @if (form.controls.deadline.touched && form.controls.deadline.hasError('required')) { <p class="field-error">Choose a deadline.</p> }
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="task-reminder">Remind before</label>
+            <select id="task-reminder" class="text-field" formControlName="remindBeforeMinutes">
+              <option [ngValue]="null">No reminder</option>
+              <option [ngValue]="5">5 minutes before</option><option [ngValue]="15">15 minutes before</option>
+              <option [ngValue]="30">30 minutes before</option><option [ngValue]="60">1 hour before</option>
+              <option [ngValue]="1440">1 day before</option><option [ngValue]="10080">1 week before</option>
+            </select>
+          </div>
+        </div>
+
+        <fieldset class="priority-field">
+          <legend class="field-label">Priority</legend>
+          <div class="priority-options">
+            <label class="priority-choice priority-low"><input type="radio" formControlName="priority" [value]="1" /><span>Low</span></label>
+            <label class="priority-choice priority-medium"><input type="radio" formControlName="priority" [value]="2" /><span>Medium</span></label>
+            <label class="priority-choice priority-high"><input type="radio" formControlName="priority" [value]="3" /><span>High</span></label>
+          </div>
+        </fieldset>
+
+        <div class="field-group">
+          <label class="field-label" for="tag-entry">Tags</label>
+          <div class="tag-editor">
+            @for (tag of tags(); track tag) {
+              <span class="tag-chip">{{ tag }}<button type="button" [attr.aria-label]="'Remove ' + tag + ' tag'" (click)="removeTag(tag)">×</button></span>
+            }
+            <input id="tag-entry" class="tag-input" role="combobox" aria-autocomplete="list" aria-controls="tag-suggestions" [attr.aria-expanded]="tagSuggestions().length > 0" [value]="tagDraft()" (input)="updateTagDraft($event)" (keydown.enter)="$event.preventDefault(); addTags()" (keydown.comma)="$event.preventDefault(); addTags()" (blur)="addTags()" placeholder="＋ Add a tag" autocomplete="off" />
+            @if (tagSuggestions().length > 0) {
+              <div id="tag-suggestions" class="tag-suggestions" role="listbox" aria-label="Matching tags">
+                @for (suggestion of tagSuggestions(); track suggestion) {
+                  <button class="add-link" type="button" role="option" aria-selected="false" (mousedown)="$event.preventDefault()" (click)="selectTag(suggestion)">{{ suggestion }}</button>
+                }
+              </div>
+            }
+          </div>
+          <p class="field-hint">Press Enter or comma to add each tag.</p>
+        </div>
+
+        <section class="field-group links-section" formArrayName="links" aria-labelledby="links-title">
+          <h2 class="field-label" id="links-title">Important links</h2>
+          @for (link of links.controls; track $index; let i = $index) {
+            <div class="link-row" [formGroupName]="i">
+              <label class="visually-hidden" [for]="'link-label-' + i">Link label</label>
+              <input class="text-field link-label-input" [id]="'link-label-' + i" formControlName="label" placeholder="Link label (e.g. Obsidian note)" />
+              <label class="visually-hidden" [for]="'link-url-' + i">Link URL</label>
+              <input class="text-field link-url-input" [id]="'link-url-' + i" type="url" formControlName="url" placeholder="https://..." />
+              @if (link.controls.url.touched && link.controls.url.hasError('pattern')) { <p class="field-error link-error">Enter a valid http or https URL.</p> }
+              @if (links.length > 1) { <button class="remove-link" type="button" aria-label="Remove link" (click)="removeLink(i)">×</button> }
+            </div>
+          }
+          @if (incompleteLink()) { <p class="field-error">Enter both a label and URL for each link, or leave both blank.</p> }
+          @if (canAddLink) { <button class="add-link" type="button" (click)="addLink()"><span aria-hidden="true">＋</span> Add link</button> }
+        </section>
+
+        <div class="field-group">
+          <label class="field-label" for="task-completed">
+            <input id="task-completed" type="checkbox" formControlName="completed" />
+            Mark as completed
+          </label>
+          <p class="field-hint">Save this task with completed status.</p>
+        </div>
+      </div>
+
+      <footer class="form-actions">
+        <button class="cancel-button" type="button" (click)="cancel()">Cancel</button>
+        <button class="save-button" type="submit" [disabled]="saving() || createdTask() !== null">
+          @if (saving()) { Saving… } @else if (createdTask()) { Saved } @else { Save task }
+        </button>
+      </footer>
+    </form>
+
+    <aside class="task-context" aria-label="Deadline preview">
+      <section class="schedule-card">
+        <h2>{{ deadlineDay }}</h2>
+        <p class="context-subtitle">Your schedule around this deadline</p>
+        <div class="schedule-empty">
+          <span class="empty-calendar-icon" aria-hidden="true">◷</span>
+          <p>Events and tasks around this date will appear here when schedule items are available.</p>
+        </div>
+        <p class="schedule-count">Schedule preview</p>
+      </section>
+      <section class="reminder-card">
+        <p class="context-label">Reminder</p>
+        <strong>{{ reminderTime }}</strong>
+        <p>{{ reminderLead }}</p>
+      </section>
+      <section class="reminder-card" aria-live="polite">
+        <p class="context-label">Time till deadline</p>
+        <strong>{{ timeUntilDeadline() }}</strong>
+        <p>Remaining from now</p>
+      </section>
+    </aside>
+  </div>
+</section>
