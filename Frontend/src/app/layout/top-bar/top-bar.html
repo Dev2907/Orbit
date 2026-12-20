@@ -44,10 +44,10 @@
             <span class="menu-item-icon task-icon" aria-hidden="true">✓</span>
             <span>New task</span>
           </a>
-          <button type="button" class="menu-item" disabled>
+          <a class="menu-item" routerLink="/events/new" (click)="closePopover()">
             <span class="menu-item-icon event-icon" aria-hidden="true">◷</span>
             <span>New event</span>
-          </button>
+          </a>
         </div>
       }
     </div>

@@ -2,9 +2,12 @@ package com.orbit.backend.controller;
 
 import com.orbit.backend.dto.ApiErrorResponse;
 import com.orbit.backend.exception.AccountAlreadyExistsException;
+import com.orbit.backend.exception.EventUnavailableException;
+import com.orbit.backend.exception.EventTimeRangeException;
 import com.orbit.backend.exception.InvalidAuthOriginException;
 import com.orbit.backend.exception.InvalidCredentialsException;
 import com.orbit.backend.exception.InvalidRefreshTokenException;
+import com.orbit.backend.exception.TaskUnavailableException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -37,6 +40,24 @@ public class ApiExceptionHandler {
 	public ResponseEntity<ApiErrorResponse> handleInvalidAuthOrigin(InvalidAuthOriginException exception) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN)
 				.body(new ApiErrorResponse("ORIGIN_NOT_ALLOWED", "This request origin is not allowed.", Map.of()));
+	}
+
+	@ExceptionHandler(EventUnavailableException.class)
+	public ResponseEntity<ApiErrorResponse> handleEventUnavailable(EventUnavailableException exception) {
+		return ResponseEntity.badRequest()
+				.body(new ApiErrorResponse("EVENT_UNAVAILABLE", exception.getMessage(), Map.of("eventId", exception.getMessage())));
+	}
+
+	@ExceptionHandler(EventTimeRangeException.class)
+	public ResponseEntity<ApiErrorResponse> handleEventTimeRange(EventTimeRangeException exception) {
+		return ResponseEntity.badRequest()
+				.body(new ApiErrorResponse("INVALID_EVENT_TIME_RANGE", exception.getMessage(), Map.of("endsAt", exception.getMessage())));
+	}
+
+	@ExceptionHandler(TaskUnavailableException.class)
+	public ResponseEntity<ApiErrorResponse> handleTaskUnavailable(TaskUnavailableException exception) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+				.body(new ApiErrorResponse("ITEM_UNAVAILABLE", "The requested item is unavailable.", Map.of()));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

@@ -1,3 +1,5 @@
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email TEXT NOT NULL,
@@ -54,7 +56,6 @@ CREATE TABLE events (
     details TEXT,
     starts_at TIMESTAMPTZ NOT NULL,
     ends_at TIMESTAMPTZ NOT NULL,
-    all_day BOOLEAN NOT NULL DEFAULT FALSE,
     remind_before_minutes INTEGER CHECK (remind_before_minutes IS NULL OR remind_before_minutes >= 0),
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -67,6 +68,10 @@ CREATE INDEX idx_events_calendar_start_active
     ON events (calendar_id, starts_at)
     WHERE archived_at IS NULL;
 
+CREATE INDEX idx_events_active_name_trgm
+    ON events USING GIN (name gin_trgm_ops)
+    WHERE archived_at IS NULL;
+
 CREATE INDEX idx_events_created_by_user ON events (created_by_user_id);
 
 CREATE TABLE tasks (
@@ -76,7 +81,7 @@ CREATE TABLE tasks (
     event_id UUID,
     name TEXT NOT NULL CHECK (BTRIM(name) <> ''),
     description TEXT,
-    deadline_at TIMESTAMPTZ NOT NULL,
+    deadline_at TIMESTAMPTZ,
     remind_before_minutes INTEGER CHECK (remind_before_minutes IS NULL OR remind_before_minutes >= 0),
     priority SMALLINT NOT NULL CHECK (priority BETWEEN 1 AND 3),
     status TEXT NOT NULL DEFAULT 'OPEN'

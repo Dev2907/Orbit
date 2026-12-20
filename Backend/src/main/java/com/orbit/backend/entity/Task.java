@@ -40,7 +40,7 @@ public class Task {
 	@Column(name = "description", columnDefinition = "text")
 	private String description;
 
-	@Column(name = "deadline_at", nullable = false)
+	@Column(name = "deadline_at")
 	private Instant deadline;
 
 	@Column(name = "remind_before_minutes")
@@ -67,6 +67,7 @@ public class Task {
 	public Task(
 			OrbitCalendar calendar,
 			User createdBy,
+			UUID eventId,
 			String name,
 			String description,
 			Instant deadline,
@@ -75,6 +76,7 @@ public class Task {
 			boolean completed) {
 		this.calendar = calendar;
 		this.createdBy = createdBy;
+		this.eventId = eventId;
 		this.name = name;
 		this.description = description;
 		this.deadline = deadline;
@@ -135,6 +137,28 @@ public class Task {
 
 	public String getStatus() {
 		return status;
+	}
+
+	public void update(
+			UUID eventId,
+			String name,
+			String description,
+			Instant deadline,
+			Integer remindBeforeMinutes,
+			Integer priority,
+			boolean completed) {
+		this.eventId = eventId;
+		this.name = name;
+		this.description = description;
+		this.deadline = deadline;
+		this.remindBeforeMinutes = remindBeforeMinutes;
+		this.priority = priority.shortValue();
+		this.status = completed ? "COMPLETED" : "OPEN";
+	}
+
+	public void updatePreparation(String name, boolean completed) {
+		this.name = name;
+		this.status = completed ? "COMPLETED" : "OPEN";
 	}
 
 	public Instant getCreatedAt() {

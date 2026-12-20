@@ -4,12 +4,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { CreateTaskPage } from '../app/tasks/create-task/create-task';
 import { TaskApiService } from '../app/tasks/task-api.service';
 import { TaskResponse } from '../app/tasks/task-create-request';
+import { EventApiService } from '../app/events/event-api.service';
 import { of, throwError } from 'rxjs';
 
 describe('CreateTaskPage', () => {
   const savedTask: TaskResponse = {
     id: 'task-1',
     calendarId: 'calendar-1',
+    eventId: null,
     name: 'Read chapter',
     description: '',
     deadline: '2026-12-20T10:00:00Z',
@@ -22,19 +24,22 @@ describe('CreateTaskPage', () => {
     updatedAt: '2026-12-19T10:00:00Z',
   };
   let createTask: ReturnType<typeof vi.fn>;
+  let searchSelectableEvents: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     createTask = vi.fn(() => of(savedTask));
+    searchSelectableEvents = vi.fn(() => of([]));
     await TestBed.configureTestingModule({
       imports: [CreateTaskPage],
       providers: [
         provideRouter([]),
+        { provide: EventApiService, useValue: { searchSelectableEvents } },
         { provide: TaskApiService, useValue: { getTags: () => of(['Exam', 'Study', 'Project']), createTask } },
       ],
     }).compileComponents();
   });
 
-  it('requires a name and deadline before sending a request', () => {
+  it('requires a task name before sending a request', () => {
     const fixture = TestBed.createComponent(CreateTaskPage);
     fixture.detectChanges();
 
@@ -43,7 +48,6 @@ describe('CreateTaskPage', () => {
 
     expect(createTask).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Enter a task name.');
-    expect(fixture.nativeElement.textContent).toContain('Choose a deadline.');
   });
 
   it('allows no more than three link entries', () => {
@@ -97,6 +101,44 @@ describe('CreateTaskPage', () => {
     expect(fixture.nativeElement.querySelectorAll('[role="option"]')).toHaveLength(0);
   });
 
+  it('searches after one character and sends the selected event id with the task', async () => {
+    vi.useFakeTimers();
+    try {
+      searchSelectableEvents.mockReturnValue(of([{
+        id: 'event-1',
+        name: 'Viva exam',
+        startsAt: '2026-12-23T09:00:00Z',
+        endsAt: '2026-12-23T10:00:00Z',
+      }]));
+      const fixture = TestBed.createComponent(CreateTaskPage);
+      fixture.detectChanges();
+
+      const eventInput = fixture.nativeElement.querySelector('#task-event') as HTMLInputElement;
+      eventInput.value = 'V';
+      eventInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      await vi.advanceTimersByTimeAsync(250);
+      fixture.detectChanges();
+
+      expect(searchSelectableEvents).toHaveBeenCalledWith('V');
+      const suggestion = fixture.nativeElement.querySelector('.event-suggestion') as HTMLButtonElement;
+      expect(suggestion.textContent).toContain('Viva exam');
+      suggestion.click();
+      fixture.detectChanges();
+
+      const taskName = fixture.nativeElement.querySelector('#task-name') as HTMLInputElement;
+      taskName.value = 'Prepare viva questions';
+      taskName.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+
+      expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'event-1' }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sends a normalized task request to the API and displays the created task', () => {
     const fixture = TestBed.createComponent(CreateTaskPage);
     fixture.detectChanges();
@@ -119,6 +161,7 @@ describe('CreateTaskPage', () => {
     expect(createTask).toHaveBeenCalledWith({
         name: 'Read chapter',
         description: '',
+        eventId: null,
         deadline: new Date('2026-12-20T15:30').toISOString(),
         remindBeforeMinutes: 30,
         priority: 2,

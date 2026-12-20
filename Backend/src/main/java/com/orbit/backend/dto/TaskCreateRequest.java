@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public record TaskCreateRequest(
 		@NotBlank(message = "Enter a task name.")
@@ -20,7 +21,8 @@ public record TaskCreateRequest(
 		@Size(max = 2000, message = "Description must be 2000 characters or fewer.")
 		String description,
 
-		@NotNull(message = "Choose a deadline.")
+		UUID eventId,
+
 		Instant deadline,
 
 		@PositiveOrZero(message = "Reminder minutes must be zero or more.")
@@ -43,6 +45,9 @@ public record TaskCreateRequest(
 	public TaskCreateRequest {
 		name = name == null ? null : name.trim();
 		description = description == null ? null : description.trim();
+		if (deadline == null) {
+			remindBeforeMinutes = null;
+		}
 		completed = completed != null && completed;
 		tags = tags == null ? List.of() : tags.stream()
 				.map(tag -> tag == null ? null : tag.trim())

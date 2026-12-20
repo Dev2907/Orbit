@@ -7,4 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface TaskLinkRepository extends JpaRepository<TaskLink, UUID> {
 	List<TaskLink> findAllByTask_IdOrderByCreatedAtAsc(UUID taskId);
+	void deleteAllByTask_Id(UUID taskId);
 }

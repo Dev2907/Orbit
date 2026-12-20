@@ -1,15 +1,21 @@
 package com.orbit.backend.tasks;
 
+import com.orbit.backend.entity.CalendarMembership;
+import com.orbit.backend.entity.Event;
 import com.orbit.backend.entity.OrbitCalendar;
 import com.orbit.backend.entity.Task;
 import com.orbit.backend.entity.User;
 import com.orbit.backend.repository.CalendarMembershipRepository;
+import com.orbit.backend.repository.EventRepository;
 import com.orbit.backend.repository.OrbitCalendarRepository;
 import com.orbit.backend.repository.TagRepository;
 import com.orbit.backend.repository.TaskLinkRepository;
 import com.orbit.backend.repository.TaskRepository;
 import com.orbit.backend.repository.TaskTagRepository;
 import com.orbit.backend.repository.UserRepository;
+import com.orbit.backend.service.EventArchiveService;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +61,12 @@ class TaskControllerIntegrationTests {
 	private TaskRepository taskRepository;
 
 	@Autowired
+	private EventRepository eventRepository;
+
+	@Autowired
+	private EventArchiveService eventArchiveService;
+
+	@Autowired
 	private TaskLinkRepository taskLinkRepository;
 
 	@Autowired
@@ -70,6 +82,103 @@ class TaskControllerIntegrationTests {
 					.content(validTaskRequest()))
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/tasks/tags")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/events/selectable").param("query", "V"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void searchesBySingleCharacterReturnsAtMostTenEventsAndOmitsArchivedEvents() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant now = Instant.now();
+		for (int index = 0; index < 11; index++) {
+			Instant startsAt = now.plus(Duration.ofHours(index + 1));
+			eventRepository.save(new Event(
+					calendar, user, "Viva event " + index, null, startsAt, startsAt.plus(Duration.ofHours(1)), null));
+		}
+		User otherUser = createUser();
+		OrbitCalendar otherCalendar = createCalendar(otherUser);
+		Instant otherEventStart = now.plus(Duration.ofDays(2));
+		eventRepository.save(new Event(
+				otherCalendar, otherUser, "Zebra viva", null, otherEventStart,
+				otherEventStart.plus(Duration.ofHours(1)), null));
+		Instant archivedStart = now.minus(Duration.ofDays(31));
+		eventRepository.saveAndFlush(new Event(
+				calendar, user, "Archived Viva event", null, archivedStart,
+				archivedStart.plus(Duration.ofHours(1)), null));
+		eventArchiveService.archiveEndedEvents();
+
+		mockMvc.perform(get("/api/events/selectable")
+					.header("Authorization", "Bearer " + token)
+					.param("query", "V"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].name").value("Viva event 0"))
+				.andExpect(jsonPath("$[9].id").exists())
+				.andExpect(jsonPath("$[10].id").doesNotExist())
+				.andReturn();
+
+		mockMvc.perform(get("/api/events/selectable")
+					.header("Authorization", "Bearer " + token)
+					.param("query", "Z"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$").isEmpty());
+	}
+
+	@Test
+	void createsTaskLinkedToAnAvailableEvent() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant startsAt = Instant.now().plus(Duration.ofDays(1));
+		Event event = eventRepository.saveAndFlush(new Event(
+				calendar, user, "Database viva", null, startsAt, startsAt.plus(Duration.ofHours(1)), null));
+
+		mockMvc.perform(post("/api/tasks")
+					.header("Authorization", "Bearer " + token)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(taskRequestWithEvent(event.getId())))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.eventId").value(event.getId().toString()));
+
+		Task savedTask = taskRepository.findAll().getFirst();
+		assertEquals(event.getId(), savedTask.getEventId());
+	}
+
+	@Test
+	void rejectsLinkingTaskToAnArchivedEvent() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant startsAt = Instant.now().minus(Duration.ofDays(31));
+		Event event = eventRepository.saveAndFlush(new Event(
+				calendar, user, "Archived viva", null, startsAt, startsAt.plus(Duration.ofHours(1)), null));
+		eventArchiveService.archiveEndedEvents();
+
+		mockMvc.perform(post("/api/tasks")
+					.header("Authorization", "Bearer " + token)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(taskRequestWithEvent(event.getId())))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("EVENT_UNAVAILABLE"));
+	}
+
+	@Test
+	void rejectsLinkingTaskToAnEventInAnotherUsersCalendar() throws Exception {
+		User user = createUser();
+		User otherUser = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar otherCalendar = createCalendar(otherUser);
+		Instant startsAt = Instant.now().plus(Duration.ofDays(1));
+		Event event = eventRepository.saveAndFlush(new Event(
+				otherCalendar, otherUser, "Private viva", null, startsAt, startsAt.plus(Duration.ofHours(1)), null));
+
+		mockMvc.perform(post("/api/tasks")
+					.header("Authorization", "Bearer " + token)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(taskRequestWithEvent(event.getId())))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("EVENT_UNAVAILABLE"));
 	}
 
 	@Test
@@ -150,6 +259,16 @@ class TaskControllerIntegrationTests {
 				"task-" + suffix + "@example.com",
 				"Task_" + suffix,
 				passwordEncoder.encode(PASSWORD)));
+	}
+
+	private OrbitCalendar createCalendar(User user) {
+		OrbitCalendar calendar = calendarRepository.saveAndFlush(new OrbitCalendar(user, "Personal", "Asia/Kolkata"));
+		membershipRepository.saveAndFlush(new CalendarMembership(calendar.getId(), user.getId(), "OWNER"));
+		return calendar;
+	}
+
+	private String taskRequestWithEvent(UUID eventId) {
+		return validTaskRequest().replace("\"tags\":", "\"eventId\":\"" + eventId + "\",\"tags\":");
 	}
 
 	private MvcResult login(User user) throws Exception {

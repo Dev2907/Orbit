@@ -31,6 +31,11 @@ export const routes: Routes = [
                 loadComponent: () =>
                     import('./tasks/create-task/create-task').then((m) => m.CreateTaskPage),
             },
+            {
+                path: 'events/new',
+                loadComponent: () =>
+                    import('./events/create-event/create-event').then((m) => m.CreateEventPage),
+            },
             { path: '**', redirectTo: 'calendar' },
         ],
     },

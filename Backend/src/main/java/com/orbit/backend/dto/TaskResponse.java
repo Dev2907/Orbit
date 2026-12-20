@@ -7,6 +7,7 @@ import java.util.UUID;
 public record TaskResponse(
 		UUID id,
 		UUID calendarId,
+		UUID eventId,
 		String name,
 		String description,
 		Instant deadline,

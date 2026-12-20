@@ -9,3 +9,71 @@
   font-weight: 650;
   letter-spacing: -0.035em;
 }
+
+/* Shared create-form controls for the task and event pages. */
+:is(.task-page, .event-page) h1 { margin: 0; color: #e8f0fa; font-size: 32px; font-weight: 650; letter-spacing: -.035em; }
+:is(.task-page, .event-page) .intro { margin: 6px 0 0; color: #91a3ba; font-size: 14px; }
+:is(.task-page, .event-page) .mobile-cancel,
+:is(.task-page, .event-page) .mobile-title,
+:is(.task-page, .event-page) .mobile-intro { display: none; }
+:is(.task-page, .event-page) .item-switch { display: grid; width: min(100%, 418px); height: 46px; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 16px; padding: 4px; border-radius: 10px; background: #131a26; }
+:is(.task-page, .event-page) .item-switch button,
+:is(.task-page, .event-page) .item-switch a { display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #91a3ba; font: inherit; font-size: 14px; font-weight: 600; text-align: left; text-decoration: none; }
+:is(.task-page, .event-page) .item-switch button span,
+:is(.task-page, .event-page) .item-switch a span { color: #63adf5; }
+:is(.task-page, .event-page) .item-switch a:hover { color: #e8f0fa; }
+:is(.task-page, .event-page) .field-group { min-width: 0; }
+:is(.task-page, .event-page) .field-label { display: block; margin: 0 0 7px; color: #9fb1c6; font-size: 11px; font-weight: 700; letter-spacing: .035em; line-height: 1.3; text-transform: uppercase; }
+:is(.task-page, .event-page) .text-field { width: 100%; min-height: 45px; box-sizing: border-box; padding: 0 12px; border: 1px solid #29384b; border-radius: 8px; outline: none; background: #182130; color: #e8f0fa; font: inherit; font-size: 14px; }
+:is(.task-page, .event-page) .text-field::placeholder { color: #91a3ba; opacity: 1; }
+:is(.task-page, .event-page) .text-field:focus { border-color: #63adf5; box-shadow: 0 0 0 2px rgb(99 173 245 / 15%); }
+:is(.task-page, .event-page) .text-field:disabled { opacity: .65; }
+:is(.task-page, .event-page) input[type="datetime-local"],
+:is(.event-page) input[type="date"] { color-scheme: dark; }
+:is(.task-page, .event-page) select.text-field { cursor: pointer; }
+:is(.task-page, .event-page) .two-column-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+:is(.task-page, .event-page) .tag-editor { position: relative; display: flex; min-height: 44px; flex-wrap: wrap; align-items: center; gap: 7px; padding: 5px 9px; border: 1px solid #29384b; border-radius: 8px; background: #182130; }
+:is(.task-page, .event-page) .tag-editor:focus-within { border-color: #63adf5; }
+:is(.task-page, .event-page) .tag-chip { display: inline-flex; min-height: 27px; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #63adf5; border-radius: 16px; color: #75b9fa; font-size: 12px; }
+:is(.task-page, .event-page) .tag-chip:nth-of-type(even) { border-color: #9d89ee; color: #b6a8ff; }
+:is(.task-page, .event-page) .tag-chip button { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; }
+:is(.task-page, .event-page) .tag-input { min-width: 100px; flex: 1; height: 29px; border: 0; outline: 0; background: transparent; color: #e8f0fa; font: inherit; font-size: 12px; }
+:is(.task-page, .event-page) .tag-input::placeholder { color: #91a3ba; opacity: 1; }
+:is(.task-page, .event-page) .field-hint { margin: 5px 0 0; color: #71839a; font-size: 11px; }
+:is(.task-page, .event-page) .links-section h2 { margin-top: 0; }
+:is(.task-page, .event-page) .add-link { display: inline-flex; min-height: 25px; align-items: center; gap: 6px; padding: 0 2px; border: 0; background: transparent; color: #63adf5; cursor: pointer; font: inherit; font-size: 12px; font-weight: 650; }
+:is(.task-page, .event-page) .add-link:hover { color: #9bcfff; }
+:is(.task-page, .event-page) .add-link span { font-size: 14px; }
+:is(.task-page, .event-page) .field-error { margin: 5px 0 0; color: #f28c8c; font-size: 12px; }
+:is(.task-page, .event-page) .link-error { grid-column: 1 / -1; }
+:is(.task-page, .event-page) .form-actions { display: flex; min-height: 74px; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 23px; }
+:is(.task-page, .event-page) .cancel-button,
+:is(.task-page, .event-page) .save-button { min-width: 117px; min-height: 43px; padding: 0 18px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 650; }
+:is(.task-page, .event-page) .cancel-button { border: 1px solid #29384b; background: #182130; color: #d0d9e5; }
+:is(.task-page, .event-page) .cancel-button:hover { border-color: #40516a; }
+:is(.task-page, .event-page) .save-button:disabled { cursor: default; opacity: .6; }
+:is(.task-page, .event-page) .success-message { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 15px; padding: 12px 15px; border: 1px solid #286a57; border-radius: 9px; background: #10251f; color: #d8f4e9; }
+:is(.task-page, .event-page) .success-message > span { color: #70d6ae; }
+:is(.task-page, .event-page) .success-message strong { font-size: 14px; }
+:is(.task-page, .event-page) .success-message p { margin: 4px 0 0; color: #9dcab8; font-size: 13px; }
+:is(.task-page, .event-page) .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 720px) {
+  :is(.task-page, .event-page) .mobile-cancel { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 20px -2px; color: #63adf5; font-size: 18px; text-decoration: none; }
+  :is(.task-page, .event-page) .mobile-cancel span { font-size: 13px; font-weight: 600; }
+  :is(.task-page, .event-page) h1 { font-size: 24px; }
+  :is(.task-page, .event-page) .desktop-title,
+  :is(.task-page, .event-page) .desktop-intro { display: none; }
+  :is(.task-page, .event-page) .mobile-title,
+  :is(.task-page, .event-page) .mobile-intro { display: inline; }
+  :is(.task-page, .event-page) .intro { margin-top: 5px; font-size: 12px; }
+  :is(.task-page, .event-page) .item-switch { width: 100%; height: 42px; margin-bottom: 14px; }
+  :is(.task-page, .event-page) .item-switch button,
+  :is(.task-page, .event-page) .item-switch a { justify-content: center; padding: 0 8px; font-size: 13px; }
+  :is(.task-page, .event-page) .field-label { margin-bottom: 6px; font-size: 10px; }
+  :is(.task-page, .event-page) .text-field { min-height: 44px; padding-right: 10px; padding-left: 10px; font-size: 13px; }
+  :is(.task-page, .event-page) .two-column-fields { grid-template-columns: 1fr; gap: 12px; }
+  :is(.task-page, .event-page) .form-actions { position: sticky; bottom: 0; z-index: 2; display: block; padding: 18px 0 max(18px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgb(9 14 23 / 0%), #090e17 22%); }
+  :is(.task-page, .event-page) .cancel-button { display: none; }
+  :is(.task-page, .event-page) .save-button { width: 100%; min-height: 46px; }
+}

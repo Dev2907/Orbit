@@ -8,7 +8,8 @@ export interface TaskLinkRequest {
 export interface TaskCreateRequest {
   name: string;
   description: string;
-  deadline: string;
+  eventId: string | null;
+  deadline: string | null;
   remindBeforeMinutes: number | null;
   priority: TaskPriority;
   completed: boolean;
@@ -25,9 +26,10 @@ export interface TaskLinkResponse {
 export interface TaskResponse {
   id: string;
   calendarId: string;
+  eventId: string | null;
   name: string;
   description: string;
-  deadline: string;
+  deadline: string | null;
   remindBeforeMinutes: number | null;
   priority: TaskPriority;
   status: string;

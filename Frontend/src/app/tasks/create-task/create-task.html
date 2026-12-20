@@ -2,22 +2,20 @@
   <header class="task-page-heading">
     <a class="mobile-cancel" href="/" (click)="$event.preventDefault(); cancel()">‹ <span>Cancel</span></a>
     <div>
-      <h1 id="create-task-title"><span class="desktop-title">Create a task</span><span class="mobile-title">New task</span></h1>
+      <h1 id="create-task-title"><span class="desktop-title">{{ createdTask() ? 'Edit task' : 'Create a task' }}</span><span class="mobile-title">{{ createdTask() ? 'Edit task' : 'New task' }}</span></h1>
       <p class="intro"><span class="desktop-intro">Capture the next action with its deadline, links, and reminder.</span><span class="mobile-intro">Add a deadline, reminders, and helpful links.</span></p>
+    </div>
+    <div class="save-status" [class.is-saved]="isSaved()" role="status" aria-live="polite">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 18.5h10.3a4.1 4.1 0 0 0 .4-8.2A6.1 6.1 0 0 0 6.2 8.8a4.9 4.9 0 0 0 1 9.7Z"/><path class="cloud-check" d="m9.4 13.2 1.8 1.8 3.8-4"/></svg>
+      <span>{{ saveStatus() }}</span>
     </div>
   </header>
 
   <nav class="item-switch" aria-label="Choose what to create">
-    <button type="button" disabled aria-label="Event creation is not available yet"><span>○</span> Event</button>
+    <a routerLink="/events/new"><span>○</span> Event</a>
     <button type="button" class="selected" aria-current="page"><span>◉</span> Task</button>
   </nav>
 
-  @if (createdTask(); as task) {
-    <div class="success-message" role="status">
-      <span aria-hidden="true">✓</span>
-      <div><strong>Task saved</strong><p>“{{ task.name }}” was added to your calendar.</p></div>
-    </div>
-  }
   @if (saveError()) {
     <p class="field-error" role="alert">{{ saveError() }}</p>
   }
@@ -25,10 +23,17 @@
   <div class="task-layout">
     <form class="task-form" [formGroup]="form" (ngSubmit)="saveTask()">
       <div class="form-main">
-        <div class="field-group">
-          <label class="field-label" for="task-name">Task name</label>
-          <input id="task-name" class="text-field" formControlName="name" maxlength="120" placeholder="Name this task" autocomplete="off" />
-          @if (form.controls.name.touched && form.controls.name.hasError('required')) { <p class="field-error">Enter a task name.</p> }
+        <div class="name-row">
+          <div class="field-group">
+            <label class="field-label" for="task-name">Task name</label>
+            <input id="task-name" class="text-field" formControlName="name" maxlength="120" placeholder="Name this task" autocomplete="off" />
+            @if (form.controls.name.touched && (form.controls.name.hasError('required') || !form.controls.name.value.trim())) { <p class="field-error">Enter a task name.</p> }
+          </div>
+          <label class="completion-option" for="task-completed" title="Mark this task as completed">
+            <input id="task-completed" class="completion-input" type="checkbox" formControlName="completed" />
+            <span class="completion-check" aria-hidden="true"></span>
+            <span class="completion-title">Completed</span>
+          </label>
         </div>
 
         <div class="field-group">
@@ -36,11 +41,40 @@
           <textarea id="task-description" class="text-field description-field" formControlName="description" maxlength="2000" placeholder="Add details about this task"></textarea>
         </div>
 
+        <div class="field-group">
+          <label class="field-label" for="task-event">Add to event <span class="optional-field">(optional)</span></label>
+          <div class="event-picker">
+            <div class="event-entry-row">
+              <input id="task-event" class="text-field" role="combobox" aria-autocomplete="list" aria-controls="event-suggestions" [attr.aria-expanded]="eventSuggestions().length > 0" [attr.aria-busy]="eventLoading()" [value]="eventDraft()" (input)="updateEventDraft($event)" (keydown.enter)="selectFirstEventSuggestion($event)" placeholder="Type to search saved events" autocomplete="off" />
+              @if (selectedEvent()) {
+                <button class="clear-event" type="button" aria-label="Remove event link" (click)="clearSelectedEvent()">×</button>
+              }
+            </div>
+            @if (eventSuggestions().length > 0) {
+              <div id="event-suggestions" class="event-suggestions" role="listbox" aria-label="Saved events">
+                @for (event of eventSuggestions(); track event.id) {
+                  <button class="event-suggestion" type="button" role="option" aria-selected="false" (mousedown)="$event.preventDefault()" (click)="selectEvent(event)">
+                    <span>{{ event.name }}</span><small>{{ formatEventDate(event.startsAt) }}</small>
+                  </button>
+                }
+              </div>
+            } @else if (eventLoading()) {
+              <p class="event-empty" role="status">Searching saved events…</p>
+            } @else if (!eventDraft().trim() && !selectedEvent()) {
+              <p class="event-empty" role="status">Type to search saved events.</p>
+            } @else if (eventDraft().trim() && !selectedEvent() && !eventLoadError()) {
+              <p class="event-empty" role="status">No saved events match that search.</p>
+            }
+          </div>
+          @if (eventLoadError()) { <p class="field-error" role="alert">Saved events could not be searched. Try again.</p> }
+          <p class="field-hint">Choose an existing event from your calendar. You can’t create one here.</p>
+        </div>
+
         <div class="two-column-fields">
           <div class="field-group">
-            <label class="field-label" for="task-deadline">Deadline</label>
+            <label class="field-label" for="task-deadline">Deadline <span class="optional-field">(optional)</span></label>
             <input id="task-deadline" class="text-field" type="datetime-local" formControlName="deadline" />
-            @if (form.controls.deadline.touched && form.controls.deadline.hasError('required')) { <p class="field-error">Choose a deadline.</p> }
+            <p class="field-hint">Add a date if this task needs one.</p>
           </div>
           <div class="field-group">
             <label class="field-label" for="task-reminder">Remind before</label>
@@ -72,7 +106,7 @@
             @if (tagSuggestions().length > 0) {
               <div id="tag-suggestions" class="tag-suggestions" role="listbox" aria-label="Matching tags">
                 @for (suggestion of tagSuggestions(); track suggestion) {
-                  <button class="add-link" type="button" role="option" aria-selected="false" (mousedown)="$event.preventDefault()" (click)="selectTag(suggestion)">{{ suggestion }}</button>
+                  <button class="tag-suggestion" type="button" role="option" aria-selected="false" (mousedown)="$event.preventDefault()" (click)="selectTag(suggestion)">{{ suggestion }}</button>
                 }
               </div>
             }
@@ -92,23 +126,16 @@
               @if (links.length > 1) { <button class="remove-link" type="button" aria-label="Remove link" (click)="removeLink(i)">×</button> }
             </div>
           }
-          @if (incompleteLink()) { <p class="field-error">Enter both a label and URL for each link, or leave both blank.</p> }
+          @if (hasIncompleteLinks()) { <p class="field-error">Enter both a label and URL for each link, or leave both blank.</p> }
           @if (canAddLink) { <button class="add-link" type="button" (click)="addLink()"><span aria-hidden="true">＋</span> Add link</button> }
         </section>
 
-        <div class="field-group">
-          <label class="field-label" for="task-completed">
-            <input id="task-completed" type="checkbox" formControlName="completed" />
-            Mark as completed
-          </label>
-          <p class="field-hint">Save this task with completed status.</p>
-        </div>
       </div>
 
       <footer class="form-actions">
         <button class="cancel-button" type="button" (click)="cancel()">Cancel</button>
-        <button class="save-button" type="submit" [disabled]="saving() || createdTask() !== null">
-          @if (saving()) { Saving… } @else if (createdTask()) { Saved } @else { Save task }
+        <button class="save-button" type="submit" [disabled]="!canSave()">
+          @if (saving()) { Saving… } @else if (createdTask()) { Save changes } @else { Save task }
         </button>
       </footer>
     </form>
