@@ -1,8 +1,14 @@
 <section class="event-page" aria-labelledby="create-event-title">
   <header class="event-heading">
     <a class="mobile-cancel" href="/calendar" (click)="$event.preventDefault(); cancel()">‹ <span>Cancel</span></a>
-    <h1 id="create-event-title"><span class="desktop-title">Create an event</span><span class="mobile-title">New event</span></h1>
-    <p class="intro"><span class="desktop-intro">Add a commitment to your calendar with the details you need.</span><span class="mobile-intro">Set the time, reminder, and details.</span></p>
+    <div>
+      <h1 id="create-event-title"><span class="desktop-title">{{ createdEvent() ? 'Edit event' : 'Create an event' }}</span><span class="mobile-title">{{ createdEvent() ? 'Edit event' : 'New event' }}</span></h1>
+      <p class="intro"><span class="desktop-intro">Add a commitment to your calendar with the details you need.</span><span class="mobile-intro">Set the time, reminder, and details.</span></p>
+    </div>
+    <div class="save-status" [class.is-saved]="isSaved()" role="status" aria-live="polite">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 18.5h10.3a4.1 4.1 0 0 0 .4-8.2A6.1 6.1 0 0 0 6.2 8.8a4.9 4.9 0 0 0 1 9.7Z"/><path class="cloud-check" d="m9.4 13.2 1.8 1.8 3.8-4"/></svg>
+      <span>{{ saveStatus() }}</span>
+    </div>
   </header>
 
   <nav class="item-switch" aria-label="Choose what to create">
@@ -10,12 +16,6 @@
     <a routerLink="/tasks/new"><span>✓</span> Task</a>
   </nav>
 
-  @if (createdEvent(); as event) {
-    <div class="success-message" role="status">
-      <span aria-hidden="true">✓</span>
-      <div><strong>Event saved</strong><p>“{{ event.name }}” was added to your calendar.</p></div>
-    </div>
-  }
   @if (saveError()) { <p class="field-error" role="alert">{{ saveError() }}</p> }
 
   <div class="event-layout">
@@ -24,7 +24,7 @@
       <div class="field-group">
         <label class="field-label" for="event-name">Event name</label>
         <input id="event-name" class="text-field" formControlName="name" maxlength="120" placeholder="Name this event" autocomplete="off" />
-        @if (form.controls.name.touched && form.controls.name.hasError('required')) { <p class="field-error">Enter an event name.</p> }
+        @if (form.controls.name.touched && (form.controls.name.hasError('required') || !form.controls.name.value.trim())) { <p class="field-error">Enter an event name.</p> }
       </div>
 
       <div class="field-group">
@@ -88,15 +88,15 @@
             @if (links.length > 1) { <button class="remove-link" type="button" aria-label="Remove link" (click)="removeLink(i)">×</button> }
           </div>
         }
-        @if (incompleteLink()) { <p class="field-error">Enter both a label and URL for each link, or leave both blank.</p> }
+        @if (hasIncompleteLinks()) { <p class="field-error">Enter both a label and URL for each link, or leave both blank.</p> }
         @if (canAddLink) { <button class="add-link" type="button" (click)="addLink()"><span aria-hidden="true">＋</span> Add link</button> }
       </section>
     </div>
 
     <footer class="form-actions">
       <button class="cancel-button" type="button" (click)="cancel()">Cancel</button>
-      <button class="save-button" type="submit" [disabled]="saving() || createdEvent() !== null">
-        @if (saving()) { Saving… } @else if (createdEvent()) { Saved } @else { Save event }
+      <button class="save-button" type="submit" [disabled]="!canSave()">
+        @if (saving()) { Saving… } @else if (createdEvent()) { Save changes } @else { Save event }
       </button>
     </footer>
     </form>

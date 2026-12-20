@@ -14,4 +14,8 @@ export class TaskApiService {
     createTask(request: TaskCreateRequest): Observable<TaskResponse> {
         return this.http.post<TaskResponse>('/api/tasks', request);
     }
+
+    updateTask(taskId: string, request: TaskCreateRequest): Observable<TaskResponse> {
+        return this.http.put<TaskResponse>(`/api/tasks/${taskId}`, request);
+    }
 }

@@ -24,7 +24,7 @@ export class CreateTaskPage {
   protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   protected readonly createdTask = signal<TaskResponse | null>(null);
-  protected readonly incompleteLink = signal(false);
+  private readonly savedSnapshot = signal<string | null>(null);
   protected readonly tags = signal<string[]>([]);
   protected readonly tagDraft = signal('');
   protected readonly availableTags = signal<string[]>([]);
@@ -60,6 +60,22 @@ export class CreateTaskPage {
   private readonly deadlineValue = toSignal(this.form.controls.deadline.valueChanges, {
     initialValue: this.form.controls.deadline.value,
   });
+  private readonly formChanges = toSignal(this.form.valueChanges, { initialValue: null });
+  protected readonly isDirty = computed(() => {
+    this.formChanges();
+    const saved = this.savedSnapshot();
+    return saved === null || saved !== this.draftSnapshot();
+  });
+  protected readonly canSave = computed(() => {
+    this.formChanges();
+    return !this.saving() && this.form.valid && Boolean(this.form.controls.name.value.trim()) && this.isDirty();
+  });
+  protected readonly saveStatus = computed(() => {
+    if (this.saving()) return 'Saving to cloud…';
+    if (this.savedSnapshot() === null) return 'Not saved yet';
+    return this.isDirty() ? 'Unsaved changes' : 'Saved to cloud';
+  });
+  protected readonly isSaved = computed(() => this.savedSnapshot() !== null && !this.isDirty());
   protected readonly timeUntilDeadline = computed(() => this.formatTimeUntilDeadline(this.deadlineValue()));
 
   constructor() {
@@ -215,36 +231,27 @@ export class CreateTaskPage {
   }
 
   protected saveTask(): void {
-    if (this.saving() || this.createdTask()) return;
+    if (this.saving()) return;
     this.form.markAllAsTouched();
-    if (this.form.invalid) return;
+    this.form.controls.name.setValue(this.form.controls.name.value.trim());
+    if (this.form.invalid || !this.isDirty()) return;
 
-    const value = this.form.getRawValue();
-    const hasIncompleteLink = value.links.some(({ label, url }) => Boolean(label.trim()) !== Boolean(url.trim()));
-    this.incompleteLink.set(hasIncompleteLink);
-    if (hasIncompleteLink) return;
+    if (this.hasIncompleteLinks()) return;
 
-    const request: TaskCreateRequest = {
-      name: value.name.trim(),
-      description: value.description.trim(),
-      eventId: this.selectedEvent()?.id ?? null,
-      deadline: value.deadline ? new Date(value.deadline).toISOString() : null,
-      remindBeforeMinutes: value.deadline ? value.remindBeforeMinutes : null,
-      priority: value.priority,
-      completed: value.completed,
-      tags: this.tags(),
-      links: value.links
-        .map((link) => ({ label: link.label.trim(), url: link.url.trim() }))
-        .filter((link) => link.label && link.url),
-    };
+    const request = this.createRequest();
+    const snapshot = this.draftSnapshot();
+    const savedTask = this.createdTask();
 
     this.saveError.set('');
     this.saving.set(true);
-    this.taskApi.createTask(request).subscribe({
+    const save = savedTask
+      ? this.taskApi.updateTask(savedTask.id, request)
+      : this.taskApi.createTask(request);
+    save.subscribe({
       next: (task) => {
         this.saving.set(false);
         this.createdTask.set(task);
-        this.form.disable();
+        this.savedSnapshot.set(snapshot);
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -267,6 +274,35 @@ export class CreateTaskPage {
     return this.formBuilder.group({
       label: this.formBuilder.nonNullable.control(''),
       url: this.formBuilder.nonNullable.control('', Validators.pattern(/^https?:\/\/\S+$/)),
+    });
+  }
+
+  protected hasIncompleteLinks(): boolean {
+    return this.links.controls.some(({ controls }) => Boolean(controls.label.value.trim()) !== Boolean(controls.url.value.trim()));
+  }
+
+  private createRequest(): TaskCreateRequest {
+    const value = this.form.getRawValue();
+    return {
+      name: value.name.trim(),
+      description: value.description.trim(),
+      eventId: this.selectedEvent()?.id ?? null,
+      deadline: value.deadline ? new Date(value.deadline).toISOString() : null,
+      remindBeforeMinutes: value.deadline ? value.remindBeforeMinutes : null,
+      priority: value.priority,
+      completed: value.completed,
+      tags: this.tags(),
+      links: value.links
+        .map((link) => ({ label: link.label.trim(), url: link.url.trim() }))
+        .filter((link) => link.label && link.url),
+    };
+  }
+
+  private draftSnapshot(): string {
+    return JSON.stringify({
+      form: this.form.getRawValue(),
+      tags: this.tags(),
+      eventId: this.selectedEvent()?.id ?? null,
     });
   }
 }

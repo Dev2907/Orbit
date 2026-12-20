@@ -114,6 +114,51 @@ public class TaskService {
 				task.getUpdatedAt());
 	}
 
+	@Transactional
+	public TaskResponse update(java.util.UUID taskId, TaskCreateRequest request, User user) {
+		Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
+				.orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
+		if (request.eventId() != null
+				&& !eventRepository.existsByIdAndCalendar_IdAndArchivedAtIsNull(request.eventId(), task.getCalendar().getId())) {
+			throw new EventUnavailableException();
+		}
+
+		task.update(
+				request.eventId(),
+				request.name(),
+				request.description() == null || request.description().isBlank() ? null : request.description(),
+				request.deadline(),
+				request.remindBeforeMinutes(),
+				request.priority(),
+				request.completed());
+		taskRepository.saveAndFlush(task);
+
+		taskLinkRepository.deleteAllByTask_Id(taskId);
+		List<TaskLink> savedLinks = taskLinkRepository.saveAll(request.links().stream()
+				.map(link -> new TaskLink(task, link.label(), link.url()))
+				.toList());
+
+		taskTagRepository.deleteAllByTaskId(taskId);
+		Map<String, Tag> calendarTagsByName = new LinkedHashMap<>();
+		for (String requestedTag : request.tags()) {
+			String normalizedName = requestedTag.trim();
+			String lookupKey = normalizedName.toLowerCase(Locale.ROOT);
+			Tag tag = calendarTagsByName.get(lookupKey);
+			if (tag == null) {
+				tag = tagRepository.findByCalendar_IdAndNameIgnoreCase(task.getCalendar().getId(), normalizedName)
+						.orElseGet(() -> tagRepository.save(new Tag(task.getCalendar(), normalizedName)));
+				calendarTagsByName.put(lookupKey, tag);
+			}
+			taskTagRepository.save(new TaskTag(taskId, tag.getId(), task.getCalendar().getId()));
+		}
+		return new TaskResponse(
+				task.getId(), task.getCalendar().getId(), task.getEventId(), task.getName(), task.getDescription(),
+				task.getDeadline(), task.getRemindBeforeMinutes(), task.getPriority(), task.getStatus(),
+				calendarTagsByName.values().stream().map(Tag::getName).toList(),
+				savedLinks.stream().map(link -> new TaskResponse.TaskLinkResponse(link.getId(), link.getLabel(), link.getUrl())).toList(),
+				task.getCreatedAt(), task.getUpdatedAt());
+	}
+
 	@Transactional(readOnly = true)
 	public List<String> getTags(User user) {
 		return calendarRepository.findFirstByOwner_IdOrderByCreatedAtAsc(user.getId())

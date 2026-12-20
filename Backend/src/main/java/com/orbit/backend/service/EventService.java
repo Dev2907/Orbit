@@ -114,6 +114,58 @@ public class EventService {
 		return toResponse(event, calendar.getId(), tagNames, linkResponses, prepTaskResponses);
 }
 
+	@Transactional
+	public EventResponse update(java.util.UUID eventId, EventCreateRequest request, User user) {
+		if (!request.endsAt().isAfter(request.startsAt())) {
+			throw new EventTimeRangeException();
+		}
+		Event event = eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(eventId, user.getId())
+				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
+		event.update(
+				request.name(),
+				request.details() == null || request.details().isBlank() ? null : request.details(),
+				request.startsAt(), request.endsAt(), request.remindBeforeMinutes());
+		eventRepository.saveAndFlush(event);
+
+		eventLinkRepository.deleteAllByEventId(eventId);
+		List<EventLink> savedLinks = eventLinkRepository.saveAll(request.links().stream()
+				.map(link -> new EventLink(event, link.label(), link.url()))
+				.toList());
+
+		eventTagRepository.deleteAllByEventId(eventId);
+		Map<String, Tag> calendarTagsByName = new LinkedHashMap<>();
+		for (String requestedTag : request.tags()) {
+			String normalizedName = requestedTag.trim();
+			String lookupKey = normalizedName.toLowerCase(Locale.ROOT);
+			Tag tag = calendarTagsByName.get(lookupKey);
+			if (tag == null) {
+				tag = tagRepository.findByCalendar_IdAndNameIgnoreCase(event.getCalendar().getId(), normalizedName)
+						.orElseGet(() -> tagRepository.save(new Tag(event.getCalendar(), normalizedName)));
+				calendarTagsByName.put(lookupKey, tag);
+			}
+			eventTagRepository.save(new EventTag(eventId, tag.getId(), event.getCalendar().getId()));
+		}
+
+		List<EventResponse.PreparationTaskResponse> prepTaskResponses = request.prepTasks().stream().map(prepTask -> {
+			Task task;
+			if (prepTask.id() == null) {
+				task = taskRepository.save(new Task(event.getCalendar(), user, eventId, prepTask.name(), null, null, null, 2,
+						Boolean.TRUE.equals(prepTask.completed())));
+			} else {
+				task = taskRepository.findByIdAndEventIdAndCreatedBy_IdAndArchivedAtIsNull(prepTask.id(), eventId, user.getId())
+						.orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
+				task.updatePreparation(prepTask.name(), Boolean.TRUE.equals(prepTask.completed()));
+			}
+			return new EventResponse.PreparationTaskResponse(task.getId(), task.getName(), "COMPLETED".equals(task.getStatus()));
+		}).toList();
+
+		List<EventResponse.EventLinkResponse> linkResponses = savedLinks.stream()
+				.map(link -> new EventResponse.EventLinkResponse(link.getId(), link.getLabel(), link.getUrl()))
+				.toList();
+		return toResponse(event, event.getCalendar().getId(), calendarTagsByName.values().stream().map(Tag::getName).toList(),
+				linkResponses, prepTaskResponses);
+}
+
 	@Transactional(readOnly = true)
 	public List<EventOptionResponse> searchAvailableEvents(User user, String query) {
 		String normalizedQuery = query == null ? "" : query.trim();

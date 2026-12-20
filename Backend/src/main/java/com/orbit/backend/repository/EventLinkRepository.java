@@ -7,4 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface EventLinkRepository extends JpaRepository<EventLink, UUID> {
 	List<EventLink> findAllByEventIdOrderByCreatedAtAsc(UUID eventId);
+	void deleteAllByEventId(UUID eventId);
 }

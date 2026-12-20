@@ -66,6 +66,8 @@ public record EventCreateRequest(
 	}
 
 	public record PreparationTaskRequest(
+			java.util.UUID id,
+
 			@NotBlank(message = "Enter a preparation task name.")
 			@Size(max = 120, message = "Preparation task name must be 120 characters or fewer.")
 			String name,

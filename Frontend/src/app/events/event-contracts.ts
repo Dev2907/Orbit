@@ -15,6 +15,7 @@ export interface EventLinkRequest {
 }
 
 export interface EventPreparationTaskRequest {
+  id?: string | null;
   name: string;
   completed: boolean;
 }

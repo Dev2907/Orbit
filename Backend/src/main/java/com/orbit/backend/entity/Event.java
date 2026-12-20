@@ -125,6 +125,14 @@ public class Event {
 		return archivedAt;
 	}
 
+	public void update(String name, String details, Instant startsAt, Instant endsAt, Integer remindBeforeMinutes) {
+		this.name = name;
+		this.details = details;
+		this.startsAt = startsAt;
+		this.endsAt = endsAt;
+		this.remindBeforeMinutes = remindBeforeMinutes;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}

@@ -1,7 +1,12 @@
 :host { display: block; color: #e8f0fa; }
 
 .task-page { width: auto; margin: 0 32px 0 8px; }
-.task-page-heading { margin: 0 0 28px; }
+.task-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 28px; }
+.save-status { display: inline-flex; align-items: center; gap: 8px; color: #e0ad4f; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.save-status svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.save-status .cloud-check { opacity: 0; transition: opacity .15s ease; }
+.save-status.is-saved { color: #65c9a7; }
+.save-status.is-saved .cloud-check { opacity: 1; }
 .mobile-cancel { display: none; }
 .item-switch button.selected { border-color: #63adf5; background: #172232; color: #63adf5; }
 .task-layout { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(290px, 1fr); align-items: start; gap: 20px; }
@@ -72,6 +77,7 @@
 }
 
 @media (max-width: 720px) {
+  .task-page-heading { flex-wrap: wrap; }
   .task-page { margin: 0; }
   .task-page-heading { margin: 0 0 22px; }
   .item-switch, .task-context { display: none; }

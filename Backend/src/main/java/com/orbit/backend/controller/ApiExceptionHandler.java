@@ -7,6 +7,7 @@ import com.orbit.backend.exception.EventTimeRangeException;
 import com.orbit.backend.exception.InvalidAuthOriginException;
 import com.orbit.backend.exception.InvalidCredentialsException;
 import com.orbit.backend.exception.InvalidRefreshTokenException;
+import com.orbit.backend.exception.TaskUnavailableException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -51,6 +52,12 @@ public class ApiExceptionHandler {
 	public ResponseEntity<ApiErrorResponse> handleEventTimeRange(EventTimeRangeException exception) {
 		return ResponseEntity.badRequest()
 				.body(new ApiErrorResponse("INVALID_EVENT_TIME_RANGE", exception.getMessage(), Map.of("endsAt", exception.getMessage())));
+	}
+
+	@ExceptionHandler(TaskUnavailableException.class)
+	public ResponseEntity<ApiErrorResponse> handleTaskUnavailable(TaskUnavailableException exception) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+				.body(new ApiErrorResponse("ITEM_UNAVAILABLE", "The requested item is unavailable.", Map.of()));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

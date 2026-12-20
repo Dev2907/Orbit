@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -6,6 +7,7 @@ import { EventApiService } from '../event-api.service';
 import { EventCreateRequest, EventResponse } from '../event-contracts';
 
 interface PrepTaskDraft {
+  id?: string;
   name: string;
   completed: boolean;
 }
@@ -29,8 +31,8 @@ export class CreateEventPage {
   protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   protected readonly rangeError = signal('');
-  protected readonly incompleteLink = signal(false);
   protected readonly createdEvent = signal<EventResponse | null>(null);
+  private readonly savedSnapshot = signal<string | null>(null);
   protected readonly tags = signal<string[]>([]);
   protected readonly tagDraft = signal('');
   protected readonly prepTasks = signal<PrepTaskDraft[]>([]);
@@ -45,6 +47,21 @@ export class CreateEventPage {
     remindBeforeMinutes: this.formBuilder.control<number | null>(30),
     links: this.formBuilder.array([this.createLinkGroup()]),
   });
+  private readonly formChanges = toSignal(this.form.valueChanges, { initialValue: null });
+  protected readonly isDirty = computed(() => {
+    this.formChanges();
+    return this.savedSnapshot() === null || this.savedSnapshot() !== this.draftSnapshot();
+  });
+  protected readonly canSave = computed(() => {
+    this.formChanges();
+    return !this.saving() && this.form.valid && Boolean(this.form.controls.name.value.trim()) && this.isDirty();
+  });
+  protected readonly saveStatus = computed(() => {
+    if (this.saving()) return 'Saving to cloud…';
+    if (this.savedSnapshot() === null) return 'Not saved yet';
+    return this.isDirty() ? 'Unsaved changes' : 'Saved to cloud';
+  });
+  protected readonly isSaved = computed(() => this.savedSnapshot() !== null && !this.isDirty());
 
   protected get links(): FormArray<EventLinkGroup> { return this.form.controls.links; }
   protected get canAddLink(): boolean { return this.links.length < 3; }
@@ -154,7 +171,7 @@ export class CreateEventPage {
   }
 
   protected saveEvent(): void {
-    if (this.saving() || this.createdEvent()) return;
+    if (this.saving()) return;
     this.form.markAllAsTouched();
     this.rangeError.set('');
     this.saveError.set('');
@@ -163,14 +180,11 @@ export class CreateEventPage {
     if (this.form.invalid) return;
 
     const value = this.form.getRawValue();
-    const allDay = value.startsAt.length === 10 && value.endsAt.length === 10;
-    const hasIncompleteLink = value.links.some(({ label, url }) => Boolean(label.trim()) !== Boolean(url.trim()));
-    this.incompleteLink.set(hasIncompleteLink);
-    if (hasIncompleteLink) return;
+    if (this.hasIncompleteLinks()) return;
 
     let startsAt: Date;
     let endsAt: Date;
-    if (allDay) {
+    if (value.allDay) {
       startsAt = this.toLocalDateTime(value.startsAt.slice(0, 10), '00:00');
       endsAt = this.toLocalDateTime(value.endsAt.slice(0, 10), '23:59:59.999');
     } else {
@@ -195,12 +209,29 @@ export class CreateEventPage {
         .filter((link) => link.url),
     };
 
+    const draftSnapshot = this.draftSnapshot();
+    const submittedPrepTasks = this.prepTasks();
+    const savedEvent = this.createdEvent();
     this.saving.set(true);
-    this.eventApi.createEvent(request).subscribe({
+    const save = savedEvent
+      ? this.eventApi.updateEvent(savedEvent.id, request)
+      : this.eventApi.createEvent(request);
+    save.subscribe({
       next: (event) => {
         this.saving.set(false);
         this.createdEvent.set(event);
-        this.form.disable();
+        this.prepTasks.update((current) => current.map((task, index) =>
+          index < submittedPrepTasks.length && !task.id
+            ? { ...task, id: event.prepTasks[index]?.id }
+            : task));
+        const savedPrepTasks = submittedPrepTasks.map((task, index) => ({
+          ...task,
+          id: task.id ?? event.prepTasks[index]?.id,
+        }));
+        this.savedSnapshot.set(this.snapshotOf(
+          JSON.parse(draftSnapshot) as { form: unknown; tags: string[]; prepTasks: PrepTaskDraft[] },
+          savedPrepTasks,
+        ));
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -249,5 +280,24 @@ export class CreateEventPage {
       label: this.formBuilder.nonNullable.control(''),
       url: this.formBuilder.nonNullable.control('', Validators.pattern(/^https?:\/\/\S+$/)),
     });
+  }
+
+  protected hasIncompleteLinks(): boolean {
+    return this.links.controls.some(({ controls }) => Boolean(controls.label.value.trim()) !== Boolean(controls.url.value.trim()));
+  }
+
+  private draftSnapshot(): string {
+    return this.snapshotOf({
+      form: this.form.getRawValue(),
+      tags: this.tags(),
+      prepTasks: this.prepTasks(),
+    }, this.prepTasks());
+  }
+
+  private snapshotOf(
+    draft: { form: unknown; tags: string[]; prepTasks: PrepTaskDraft[] },
+    prepTasks: PrepTaskDraft[],
+  ): string {
+    return JSON.stringify({ ...draft, prepTasks });
   }
 }

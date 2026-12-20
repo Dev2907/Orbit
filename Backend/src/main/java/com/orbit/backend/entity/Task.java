@@ -139,6 +139,28 @@ public class Task {
 		return status;
 	}
 
+	public void update(
+			UUID eventId,
+			String name,
+			String description,
+			Instant deadline,
+			Integer remindBeforeMinutes,
+			Integer priority,
+			boolean completed) {
+		this.eventId = eventId;
+		this.name = name;
+		this.description = description;
+		this.deadline = deadline;
+		this.remindBeforeMinutes = remindBeforeMinutes;
+		this.priority = priority.shortValue();
+		this.status = completed ? "COMPLETED" : "OPEN";
+	}
+
+	public void updatePreparation(String name, boolean completed) {
+		this.name = name;
+		this.status = completed ? "COMPLETED" : "OPEN";
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}
