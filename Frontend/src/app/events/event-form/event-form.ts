@@ -29,6 +29,21 @@ export class EventFormPage {
   private readonly route = inject(ActivatedRoute);
   private readonly eventApi = inject(EventApiService);
   private lastTimedValues = { startsAt: '09:00', endsAt: '10:00' };
+  protected readonly calendarMonth = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  private readonly choosingEnd = signal(false);
+  protected readonly calendarOpen = signal(false);
+  protected readonly monthLabel = computed(() => new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(this.calendarMonth()));
+  protected readonly calendarDays = computed(() => {
+    const month = this.calendarMonth();
+    const offset = (month.getDay() + 6) % 7;
+    const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    return Array.from({ length: Math.ceil((offset + count) / 7) * 7 }, (_, index) => {
+      const day = index - offset + 1;
+      return day > 0 && day <= count
+        ? this.dateKey(new Date(month.getFullYear(), month.getMonth(), day))
+        : null;
+    });
+  });
   protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   protected readonly rangeError = signal('');
@@ -70,6 +85,69 @@ export class EventFormPage {
   }
 
   protected get links(): FormArray<EventLinkGroup> { return this.form.controls.links; }
+  protected changeMonth(offset: number): void {
+    const month = this.calendarMonth();
+    this.calendarMonth.set(new Date(month.getFullYear(), month.getMonth() + offset, 1));
+  }
+
+  protected selectDate(day: string): void {
+    const { startsAt, endsAt, allDay } = this.form.controls;
+    const withTime = (date: string, current: string, fallback: string) =>
+      allDay.value ? date : `${date}T${current.slice(11, 16) || fallback}`;
+    if (!this.choosingEnd()) {
+      startsAt.setValue(withTime(day, startsAt.value, this.lastTimedValues.startsAt));
+      endsAt.setValue(withTime(day, endsAt.value, this.lastTimedValues.endsAt));
+      this.choosingEnd.set(true);
+    } else {
+      if (day < startsAt.value.slice(0, 10)) {
+        startsAt.setValue(withTime(day, startsAt.value, this.lastTimedValues.startsAt));
+      } else {
+        endsAt.setValue(withTime(day, endsAt.value, this.lastTimedValues.endsAt));
+      }
+      this.choosingEnd.set(false);
+      this.calendarOpen.set(false);
+    }
+    this.rangeError.set('');
+  }
+
+  protected dayState(day: string): string {
+    const start = this.form.controls.startsAt.value.slice(0, 10);
+    const end = this.form.controls.endsAt.value.slice(0, 10);
+    if (day === start || day === end) return 'range-edge';
+    return start && end && day > start && day < end ? 'range-between' : '';
+  }
+
+  protected dayNumber(day: string): number { return Number(day.slice(-2)); }
+  protected get dateRangeLabel(): string {
+    const start = this.form.controls.startsAt.value.slice(0, 10);
+    const end = this.form.controls.endsAt.value.slice(0, 10);
+    if (!start) return 'Choose date range';
+    const format = (date: string) => this.formatDate(date, { month: 'short', day: 'numeric', year: 'numeric' });
+    return end && end !== start ? `${format(start)} – ${format(end)}` : format(start);
+  }
+  protected toggleCalendar(): void {
+    if (this.calendarOpen()) {
+      this.calendarOpen.set(false);
+      return;
+    }
+    const start = this.form.controls.startsAt.value.slice(0, 10);
+    if (start) this.calendarMonth.set(new Date(Number(start.slice(0, 4)), Number(start.slice(5, 7)) - 1, 1));
+    this.choosingEnd.set(false);
+    this.calendarOpen.set(true);
+  }
+  protected get selectingEnd(): boolean { return this.choosingEnd(); }
+  protected setTime(key: 'startsAt' | 'endsAt', event: Event): void {
+    const time = (event.target as HTMLInputElement).value;
+    this.lastTimedValues[key] = time;
+    const control = this.form.controls[key];
+    if (control.value) control.setValue(`${control.value.slice(0, 10)}T${time}`);
+  }
+  protected timeValue(key: 'startsAt' | 'endsAt'): string {
+    return this.form.controls[key].value.slice(11, 16) || this.lastTimedValues[key];
+  }
+  private dateKey(date: Date): string {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
   protected get canAddLink(): boolean { return this.links.length < 3; }
   protected get openPrepTaskCount(): number { return this.prepTasks().filter((task) => !task.completed).length; }
   protected get previewDate(): string {
@@ -263,6 +341,7 @@ export class EventFormPage {
     const startsAt = this.toDateTimeLocal(event.startsAt);
     const endsAt = this.toDateTimeLocal(event.endsAt);
     const allDay = startsAt.endsWith('T00:00') && endsAt.endsWith('T23:59');
+    if (startsAt) this.calendarMonth.set(new Date(Number(startsAt.slice(0, 4)), Number(startsAt.slice(5, 7)) - 1, 1));
     this.form.patchValue({
       name: event.name,
       details: event.details ?? '',
