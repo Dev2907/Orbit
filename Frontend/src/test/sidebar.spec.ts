@@ -55,17 +55,15 @@ describe('Sidebar', () => {
         expect(fixture.nativeElement.querySelector('.profile-avatar').textContent.trim()).toBe('OR');
     });
 
-    it('marks Tasks as a non-interactive indicator on task creation routes', async () => {
+    it('links to Tasks and marks it active on task routes', async () => {
         const fixture = TestBed.createComponent(Sidebar);
         await TestBed.inject(Router).navigateByUrl('/tasks/new');
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const tasksIndicator = fixture.nativeElement.querySelector(
-            '.tasks-indicator',
-        ) as HTMLElement;
-        expect(tasksIndicator.tagName).not.toBe('BUTTON');
-        expect(tasksIndicator.tagName).not.toBe('A');
+        const tasksIndicator = fixture.nativeElement.querySelector('a[routerLink="/tasks"]')
+          ?? fixture.nativeElement.querySelector('a[href="/tasks"]');
+        expect(tasksIndicator.tagName).toBe('A');
         expect(tasksIndicator.getAttribute('aria-current')).toBe('page');
         expect(tasksIndicator.classList.contains('nav-item-active')).toBe(true);
     });

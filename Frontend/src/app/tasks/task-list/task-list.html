@@ -1,0 +1,59 @@
+<section class="task-list-page" aria-labelledby="task-list-title">
+  <header class="list-heading">
+    <div>
+      <h1 id="task-list-title">All tasks</h1>
+      <p class="subtitle desktop-subtitle">Keep track of everything you need to get done.</p>
+      <p class="subtitle mobile-subtitle">Your tasks, in one place.</p>
+    </div>
+  </header>
+  <label class="search-box">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+    <input type="search" placeholder="Search tasks by name…" aria-label="Search tasks by name" [value]="search()" (input)="updateSearch($event)" />
+  </label>
+  <div class="list-toolbar">
+    <div class="status-tabs" role="group" aria-label="Filter tasks by status">
+      <button type="button" [class.active]="status() === 'all'" [attr.aria-pressed]="status() === 'all'" (click)="setStatus('all')"><span class="desktop-tab">All tasks</span><span class="mobile-tab">All</span> {{ tasks().length }}</button>
+      <button type="button" [class.active]="status() === 'open'" [attr.aria-pressed]="status() === 'open'" (click)="setStatus('open')">Open {{ openCount() }}</button>
+      <button type="button" [class.active]="status() === 'done'" [attr.aria-pressed]="status() === 'done'" (click)="setStatus('done')"><span class="desktop-tab">Completed</span><span class="mobile-tab">Done</span> {{ doneCount() }}</button>
+    </div>
+    <span class="result-count">{{ visibleTasks().length }} tasks</span>
+  </div>
+  <div class="list-panel">
+    <div class="list-columns" aria-hidden="true"><span>Task</span><span>Priority</span><span>Deadline</span><span>Tags</span></div>
+    @for (task of pageTasks(); track task.id) {
+      <div class="task-row" [class.completed]="task.completed">
+        <div class="task-name">
+          <label class="check">
+            <input type="checkbox" [checked]="task.completed" [attr.aria-label]="'Mark ' + task.name + (task.completed ? ' open' : ' complete')" (change)="toggleTask(task.id)" />
+            <span aria-hidden="true"></span>
+          </label>
+          <strong>{{ task.name }}</strong>
+        </div>
+        <span class="priority" [class.high]="task.priority === 3" [class.medium]="task.priority === 2" [class.low]="task.priority === 1">{{ priorityLabel(task.priority) }}</span>
+        <span class="deadline">{{ formatDeadline(task.deadline) }}</span>
+        <div class="tags">@for (tag of task.tags; track tag) { <span>{{ tag }}</span> }</div>
+      </div>
+    } @empty {
+      <p class="empty">No tasks match your search.</p>
+    }
+  </div>
+  <nav class="pagination" aria-label="Task pages">
+    <span class="page-summary">Showing {{ pageStart() }}–{{ pageEnd() }} of {{ visibleTasks().length }}</span>
+    <label class="page-size">Tasks per page
+      <select [value]="pageSize()" (change)="changePageSize($event)">
+        <option value="5">5</option>
+        <option value="10">10</option>
+        <option value="20">20</option>
+        <option value="50">50</option>
+      </select>
+    </label>
+    <div class="page-controls">
+      <button type="button" aria-label="Previous page" [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)">‹</button>
+      @for (number of pageNumbers(); track number) {
+        <button type="button" [attr.aria-label]="'Page ' + number" [attr.aria-current]="currentPage() === number ? 'page' : null"
+          [class.active]="currentPage() === number" (click)="goToPage(number)">{{ number }}</button>
+      }
+      <button type="button" aria-label="Next page" [disabled]="currentPage() === totalPages()" (click)="goToPage(currentPage() + 1)">›</button>
+    </div>
+  </nav>
+</section>

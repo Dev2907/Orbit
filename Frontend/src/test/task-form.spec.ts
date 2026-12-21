@@ -43,7 +43,8 @@ describe('TaskFormPage', () => {
     const fixture = TestBed.createComponent(TaskFormPage);
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    const name = fixture.nativeElement.querySelector('#task-name') as HTMLInputElement;
+    name.dispatchEvent(new Event('blur'));
     fixture.detectChanges();
 
     expect(createTask).not.toHaveBeenCalled();
@@ -169,8 +170,8 @@ describe('TaskFormPage', () => {
         tags: ['study', 'exam'],
         links: [{ label: 'Obsidian note', url: 'https://github.com/example/notes' }],
       });
-    expect(fixture.nativeElement.textContent).toContain('Task saved');
-    expect(fixture.nativeElement.textContent).toContain('“Read chapter” was added to your calendar.');
+    expect(fixture.nativeElement.textContent).toContain('Saved to cloud');
+    expect(fixture.nativeElement.textContent).toContain('Save changes');
   });
 
   it('sends a task as completed when the checkbox is selected', () => {

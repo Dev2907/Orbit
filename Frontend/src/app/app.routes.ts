@@ -27,6 +27,11 @@ export const routes: Routes = [
                 loadComponent: () => import('./agenda/agenda-page').then((m) => m.AgendaPage),
             },
             {
+                path: 'tasks',
+                pathMatch: 'full',
+                loadComponent: () => import('./tasks/task-list/task-list').then((m) => m.TaskListPage),
+            },
+            {
                 path: 'tasks/new',
                 loadComponent: () =>
                     import('./tasks/task-form/task-form').then((m) => m.TaskFormPage),
