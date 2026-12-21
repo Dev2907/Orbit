@@ -36,6 +36,12 @@ public class TaskController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(taskService.create(request, user));
 	}
 
+	@GetMapping("/{taskId}")
+	public TaskResponse get(@PathVariable UUID taskId) {
+		User user = authorizationService.requireCurrentUser();
+		return taskService.get(taskId, user);
+	}
+
 	@PutMapping("/{taskId}")
 	public TaskResponse update(@PathVariable UUID taskId, @Valid @RequestBody TaskCreateRequest request) {
 		User user = authorizationService.requireCurrentUser();

@@ -1,8 +1,8 @@
-<section class="event-page" aria-labelledby="create-event-title">
+<section class="event-page" aria-labelledby="event-form-title">
   <header class="event-heading">
     <a class="mobile-cancel" href="/calendar" (click)="$event.preventDefault(); cancel()">‹ <span>Cancel</span></a>
     <div>
-      <h1 id="create-event-title"><span class="desktop-title">{{ createdEvent() ? 'Edit event' : 'Create an event' }}</span><span class="mobile-title">{{ createdEvent() ? 'Edit event' : 'New event' }}</span></h1>
+      <h1 id="event-form-title"><span class="desktop-title">{{ createdEvent() ? 'Edit event' : 'Create an event' }}</span><span class="mobile-title">{{ createdEvent() ? 'Edit event' : 'New event' }}</span></h1>
       <p class="intro"><span class="desktop-intro">Add a commitment to your calendar with the details you need.</span><span class="mobile-intro">Set the time, reminder, and details.</span></p>
     </div>
     <div class="save-status" [class.is-saved]="isSaved()" role="status" aria-live="polite">

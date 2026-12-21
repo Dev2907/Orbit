@@ -29,12 +29,22 @@ export const routes: Routes = [
             {
                 path: 'tasks/new',
                 loadComponent: () =>
-                    import('./tasks/create-task/create-task').then((m) => m.CreateTaskPage),
+                    import('./tasks/task-form/task-form').then((m) => m.TaskFormPage),
+            },
+            {
+                path: 'tasks/:taskId',
+                loadComponent: () =>
+                    import('./tasks/task-form/task-form').then((m) => m.TaskFormPage),
             },
             {
                 path: 'events/new',
                 loadComponent: () =>
-                    import('./events/create-event/create-event').then((m) => m.CreateEventPage),
+                    import('./events/event-form/event-form').then((m) => m.EventFormPage),
+            },
+            {
+                path: 'events/:eventId',
+                loadComponent: () =>
+                    import('./events/event-form/event-form').then((m) => m.EventFormPage),
             },
             { path: '**', redirectTo: 'calendar' },
         ],

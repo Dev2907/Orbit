@@ -44,6 +44,12 @@ public class EventController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(eventService.create(request, user));
 	}
 
+	@GetMapping("/{eventId}")
+	public EventResponse get(@PathVariable UUID eventId) {
+		User user = authorizationService.requireCurrentUser();
+		return eventService.get(eventId, user);
+	}
+
 	@PutMapping("/{eventId}")
 	public EventResponse update(@PathVariable UUID eventId, @Valid @RequestBody EventCreateRequest request) {
 		User user = authorizationService.requireCurrentUser();

@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EventApiService } from '../event-api.service';
 import { EventCreateRequest, EventResponse } from '../event-contracts';
 
@@ -18,14 +18,15 @@ type EventLinkGroup = FormGroup<{
 }>;
 
 @Component({
-  selector: 'orbit-create-event',
+  selector: 'orbit-event-form',
   imports: [ReactiveFormsModule, RouterLink],
-  styleUrl: './create-event.css',
-  templateUrl: './create-event.html',
+  styleUrl: './event-form.css',
+  templateUrl: './event-form.html',
 })
-export class CreateEventPage {
+export class EventFormPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly eventApi = inject(EventApiService);
   private lastTimedValues = { startsAt: '09:00', endsAt: '10:00' };
   protected readonly saving = signal(false);
@@ -62,6 +63,11 @@ export class CreateEventPage {
     return this.isDirty() ? 'Unsaved changes' : 'Saved to cloud';
   });
   protected readonly isSaved = computed(() => this.savedSnapshot() !== null && !this.isDirty());
+
+  constructor() {
+    const eventId = this.route.snapshot.paramMap.get('eventId');
+    if (eventId) this.loadEvent(eventId);
+  }
 
   protected get links(): FormArray<EventLinkGroup> { return this.form.controls.links; }
   protected get canAddLink(): boolean { return this.links.length < 3; }
@@ -232,6 +238,7 @@ export class CreateEventPage {
           JSON.parse(draftSnapshot) as { form: unknown; tags: string[]; prepTasks: PrepTaskDraft[] },
           savedPrepTasks,
         ));
+        if (!savedEvent) void this.router.navigate(['/events', event.id]).catch(() => undefined);
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -243,6 +250,50 @@ export class CreateEventPage {
         this.saveError.set(this.getSaveError(error));
       },
     });
+  }
+
+  private loadEvent(eventId: string): void {
+    this.eventApi.getEvent(eventId).subscribe({
+      next: (event) => this.populateEvent(event),
+      error: (error: unknown) => this.saveError.set(this.getSaveError(error)),
+    });
+  }
+
+  private populateEvent(event: EventResponse): void {
+    const startsAt = this.toDateTimeLocal(event.startsAt);
+    const endsAt = this.toDateTimeLocal(event.endsAt);
+    const allDay = startsAt.endsWith('T00:00') && endsAt.endsWith('T23:59');
+    this.form.patchValue({
+      name: event.name,
+      details: event.details ?? '',
+      startsAt: allDay ? startsAt.slice(0, 10) : startsAt,
+      endsAt: allDay ? endsAt.slice(0, 10) : endsAt,
+      allDay,
+      remindBeforeMinutes: event.remindBeforeMinutes,
+    });
+    this.tags.set(event.tags ?? []);
+    this.prepTasks.set((event.prepTasks ?? []).map((task) => ({
+      id: task.id,
+      name: task.name,
+      completed: task.completed,
+    })));
+    this.links.clear();
+    for (const link of event.links ?? []) {
+      this.links.push(this.formBuilder.group({
+        label: this.formBuilder.nonNullable.control(link.label ?? ''),
+        url: this.formBuilder.nonNullable.control(link.url ?? '', Validators.pattern(/^https?:\/\/\S+$/)),
+      }));
+    }
+    if (this.links.length === 0) this.links.push(this.createLinkGroup());
+    this.createdEvent.set(event);
+    this.savedSnapshot.set(this.draftSnapshot());
+  }
+
+  private toDateTimeLocal(value: string): string {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   private getSaveError(error: unknown): string {

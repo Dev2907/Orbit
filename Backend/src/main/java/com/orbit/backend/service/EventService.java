@@ -181,6 +181,24 @@ public class EventService {
 				.orElseGet(List::of);
 	}
 
+	@Transactional(readOnly = true)
+	public EventResponse get(java.util.UUID eventId, User user) {
+		Event event = eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(eventId, user.getId())
+				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
+		List<EventLink> links = eventLinkRepository.findAllByEventIdOrderByCreatedAtAsc(eventId);
+		List<EventResponse.PreparationTaskResponse> prepTasks = taskRepository
+				.findAllByEventIdAndCreatedBy_IdAndArchivedAtIsNullOrderByCreatedAtAsc(eventId, user.getId())
+				.stream()
+				.map(task -> new EventResponse.PreparationTaskResponse(
+						task.getId(), task.getName(), "COMPLETED".equals(task.getStatus())))
+				.toList();
+		List<EventResponse.EventLinkResponse> linkResponses = links.stream()
+				.map(link -> new EventResponse.EventLinkResponse(link.getId(), link.getLabel(), link.getUrl()))
+				.toList();
+		return toResponse(event, event.getCalendar().getId(), eventTagRepository.findTagNamesByEventId(eventId),
+				linkResponses, prepTasks);
+	}
+
 	private EventResponse toResponse(
 			Event event,
 			java.util.UUID calendarId,

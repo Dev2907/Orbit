@@ -9,6 +9,7 @@ import com.orbit.backend.entity.Task;
 import com.orbit.backend.entity.TaskLink;
 import com.orbit.backend.entity.TaskTag;
 import com.orbit.backend.entity.User;
+import com.orbit.backend.entity.Event;
 import com.orbit.backend.exception.EventUnavailableException;
 import com.orbit.backend.repository.CalendarMembershipRepository;
 import com.orbit.backend.repository.EventRepository;
@@ -102,6 +103,7 @@ public class TaskService {
 				task.getId(),
 				calendar.getId(),
 				task.getEventId(),
+				request.eventId() == null ? null : eventRepository.findById(request.eventId()).map(Event::getName).orElse(null),
 				task.getName(),
 				task.getDescription(),
 				task.getDeadline(),
@@ -152,11 +154,40 @@ public class TaskService {
 			taskTagRepository.save(new TaskTag(taskId, tag.getId(), task.getCalendar().getId()));
 		}
 		return new TaskResponse(
-				task.getId(), task.getCalendar().getId(), task.getEventId(), task.getName(), task.getDescription(),
+				task.getId(), task.getCalendar().getId(), task.getEventId(),
+				request.eventId() == null ? null : eventRepository.findById(request.eventId()).map(Event::getName).orElse(null),
+				task.getName(), task.getDescription(),
 				task.getDeadline(), task.getRemindBeforeMinutes(), task.getPriority(), task.getStatus(),
 				calendarTagsByName.values().stream().map(Tag::getName).toList(),
 				savedLinks.stream().map(link -> new TaskResponse.TaskLinkResponse(link.getId(), link.getLabel(), link.getUrl())).toList(),
 				task.getCreatedAt(), task.getUpdatedAt());
+	}
+
+	@Transactional(readOnly = true)
+	public TaskResponse get(java.util.UUID taskId, User user) {
+		Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
+				.orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
+		List<TaskLink> links = taskLinkRepository.findAllByTask_IdOrderByCreatedAtAsc(taskId);
+		return toResponse(task, taskTagRepository.findTagNamesByTaskId(taskId), links);
+	}
+
+	private TaskResponse toResponse(Task task, List<String> tagNames, List<TaskLink> links) {
+		Event event = task.getEventId() == null ? null : eventRepository.findById(task.getEventId()).orElse(null);
+		return new TaskResponse(
+				task.getId(),
+				task.getCalendar().getId(),
+				task.getEventId(),
+				event == null ? null : event.getName(),
+				task.getName(),
+				task.getDescription(),
+				task.getDeadline(),
+				task.getRemindBeforeMinutes(),
+				task.getPriority(),
+				task.getStatus(),
+				tagNames,
+				links.stream().map(link -> new TaskResponse.TaskLinkResponse(link.getId(), link.getLabel(), link.getUrl())).toList(),
+				task.getCreatedAt(),
+				task.getUpdatedAt());
 	}
 
 	@Transactional(readOnly = true)

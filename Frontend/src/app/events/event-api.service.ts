@@ -17,6 +17,10 @@ export class EventApiService {
     return this.http.post<EventResponse>('/api/events', request);
   }
 
+  getEvent(eventId: string): Observable<EventResponse> {
+    return this.http.get<EventResponse>(`/api/events/${eventId}`);
+  }
+
   updateEvent(eventId: string, request: EventCreateRequest): Observable<EventResponse> {
     return this.http.put<EventResponse>(`/api/events/${eventId}`, request);
   }

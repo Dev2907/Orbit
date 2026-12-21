@@ -44,7 +44,7 @@ describe('App', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.querySelector('orbit-create-task')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('orbit-task-form')).toBeTruthy();
         expect(fixture.nativeElement.querySelector('orbit-calendar-page')).toBeNull();
 
         const tasksIndicator = fixture.nativeElement.querySelector(
@@ -59,7 +59,7 @@ describe('App', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.querySelector('orbit-create-task')).toBeNull();
+        expect(fixture.nativeElement.querySelector('orbit-task-form')).toBeNull();
         expect(
             fixture.nativeElement.querySelector('orbit-calendar-page h1')?.textContent,
         ).toContain('Calendar');
@@ -81,7 +81,7 @@ describe('App', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.querySelector('orbit-create-task')).toBeNull();
+        expect(fixture.nativeElement.querySelector('orbit-task-form')).toBeNull();
         expect(
             fixture.nativeElement.querySelector('orbit-calendar-page h1')?.textContent,
         ).toContain('Calendar');

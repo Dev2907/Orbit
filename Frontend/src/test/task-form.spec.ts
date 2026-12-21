@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { CreateTaskPage } from '../app/tasks/create-task/create-task';
+import { TaskFormPage } from '../app/tasks/task-form/task-form';
 import { TaskApiService } from '../app/tasks/task-api.service';
 import { TaskResponse } from '../app/tasks/task-create-request';
 import { EventApiService } from '../app/events/event-api.service';
 import { of, throwError } from 'rxjs';
 
-describe('CreateTaskPage', () => {
+describe('TaskFormPage', () => {
   const savedTask: TaskResponse = {
     id: 'task-1',
     calendarId: 'calendar-1',
@@ -30,7 +30,7 @@ describe('CreateTaskPage', () => {
     createTask = vi.fn(() => of(savedTask));
     searchSelectableEvents = vi.fn(() => of([]));
     await TestBed.configureTestingModule({
-      imports: [CreateTaskPage],
+      imports: [TaskFormPage],
       providers: [
         provideRouter([]),
         { provide: EventApiService, useValue: { searchSelectableEvents } },
@@ -40,7 +40,7 @@ describe('CreateTaskPage', () => {
   });
 
   it('requires a task name before sending a request', () => {
-    const fixture = TestBed.createComponent(CreateTaskPage);
+    const fixture = TestBed.createComponent(TaskFormPage);
     fixture.detectChanges();
 
     (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
@@ -51,7 +51,7 @@ describe('CreateTaskPage', () => {
   });
 
   it('allows no more than three link entries', () => {
-    const fixture = TestBed.createComponent(CreateTaskPage);
+    const fixture = TestBed.createComponent(TaskFormPage);
     fixture.detectChanges();
 
     const addLinkButton = () => fixture.nativeElement.querySelector('.add-link') as HTMLButtonElement | null;
@@ -67,7 +67,7 @@ describe('CreateTaskPage', () => {
   });
 
   it('shows the time remaining after a deadline is selected', () => {
-    const fixture = TestBed.createComponent(CreateTaskPage);
+    const fixture = TestBed.createComponent(TaskFormPage);
     fixture.detectChanges();
     const deadline = fixture.nativeElement.querySelector('#task-deadline') as HTMLInputElement;
     const twoDaysFromNow = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000 + 2 * 60 * 60 * 1000);
@@ -85,7 +85,7 @@ describe('CreateTaskPage', () => {
   });
 
   it('shows matching saved tags and adds a selected suggestion', () => {
-    const fixture = TestBed.createComponent(CreateTaskPage);
+    const fixture = TestBed.createComponent(TaskFormPage);
     fixture.detectChanges();
     const tagInput = fixture.nativeElement.querySelector('#tag-entry') as HTMLInputElement;
     tagInput.value = 'stu';
@@ -110,7 +110,7 @@ describe('CreateTaskPage', () => {
         startsAt: '2026-12-23T09:00:00Z',
         endsAt: '2026-12-23T10:00:00Z',
       }]));
-      const fixture = TestBed.createComponent(CreateTaskPage);
+      const fixture = TestBed.createComponent(TaskFormPage);
       fixture.detectChanges();
 
       const eventInput = fixture.nativeElement.querySelector('#task-event') as HTMLInputElement;
@@ -140,7 +140,7 @@ describe('CreateTaskPage', () => {
   });
 
   it('sends a normalized task request to the API and displays the created task', () => {
-    const fixture = TestBed.createComponent(CreateTaskPage);
+    const fixture = TestBed.createComponent(TaskFormPage);
     fixture.detectChanges();
     const setValue = (selector: string, value: string) => {
       const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
@@ -174,7 +174,7 @@ describe('CreateTaskPage', () => {
   });
 
   it('sends a task as completed when the checkbox is selected', () => {
-    const fixture = TestBed.createComponent(CreateTaskPage);
+    const fixture = TestBed.createComponent(TaskFormPage);
     fixture.detectChanges();
     const setValue = (selector: string, value: string) => {
       const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
@@ -193,7 +193,7 @@ describe('CreateTaskPage', () => {
 
   it('shows a connection error and leaves the form available to retry', () => {
     createTask.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
-    const fixture = TestBed.createComponent(CreateTaskPage);
+    const fixture = TestBed.createComponent(TaskFormPage);
     fixture.detectChanges();
     const setValue = (selector: string, value: string) => {
       const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
