@@ -34,4 +34,39 @@ describe('ListItemMenu', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.delete')).toBeNull();
   });
+
+  it('offers archive for tasks and emits the archive request', async () => {
+    await TestBed.configureTestingModule({ imports: [ListItemMenu] }).compileComponents();
+    const fixture = TestBed.createComponent(ListItemMenu);
+    fixture.componentRef.setInput('itemName', 'Read chapter');
+    fixture.componentRef.setInput('itemType', 'task');
+    const onArchive = vi.fn();
+    fixture.componentInstance.archiveRequested.subscribe(onArchive);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const archive = fixture.nativeElement.querySelector('.archive') as HTMLButtonElement;
+    expect(archive.textContent?.trim()).toBe('Archive this task');
+    archive.click();
+    fixture.detectChanges();
+    expect(onArchive).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.querySelector('.archive')).toBeNull();
+  });
+
+  it('offers restore for an archived task', async () => {
+    await TestBed.configureTestingModule({ imports: [ListItemMenu] }).compileComponents();
+    const fixture = TestBed.createComponent(ListItemMenu);
+    fixture.componentRef.setInput('itemName', 'Old task');
+    fixture.componentRef.setInput('itemType', 'task');
+    fixture.componentRef.setInput('archived', true);
+    const onRestore = vi.fn();
+    fixture.componentInstance.restoreRequested.subscribe(onRestore);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const restore = fixture.nativeElement.querySelector('.archive') as HTMLButtonElement;
+    expect(restore.textContent?.trim()).toBe('Restore this task');
+    restore.click();
+    expect(onRestore).toHaveBeenCalledOnce();
+  });
 });

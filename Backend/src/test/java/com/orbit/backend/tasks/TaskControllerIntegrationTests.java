@@ -91,6 +91,151 @@ class TaskControllerIntegrationTests {
 	private EntityManager entityManager;
 
 	@Test
+	void searchesFiltersAndRestoresArchivedEvents() throws Exception {
+		User user = createUser();
+		String auth = "Bearer " + accessToken(login(user));
+		User other = createUser();
+		String otherAuth = "Bearer " + accessToken(login(other));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant start = Instant.parse("2030-01-15T06:00:00Z");
+		Event archived = new Event(calendar, user, "Database     viva", null, start, start.plusSeconds(3600), null);
+		archived.archive(Instant.now());
+		eventRepository.saveAndFlush(archived);
+		Tag tag = tagRepository.saveAndFlush(new Tag(calendar, "Revision"));
+		eventTagRepository.saveAndFlush(new EventTag(archived.getId(), tag.getId(), calendar.getId()));
+		eventRepository.saveAndFlush(new Event(calendar, user, "Active viva", null, start, start.plusSeconds(3600), null));
+		OrbitCalendar otherCalendar = createCalendar(other);
+		Event privateEvent = new Event(otherCalendar, other, "Private viva", null, start, start.plusSeconds(3600), null);
+		privateEvent.archive(Instant.now());
+		eventRepository.saveAndFlush(privateEvent);
+
+		mockMvc.perform(get("/api/events").header("Authorization", auth).param("query", "#ARCHIVED revision")
+				.param("status", "upcoming").param("sort", "recent").param("size", "1")
+				.param("dateFrom", "2030-01-15").param("dateTo", "2030-01-15"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.allCount").value(1)).andExpect(jsonPath("$.upcomingCount").value(1))
+				.andExpect(jsonPath("$.events[0].id").value(archived.getId().toString()))
+				.andExpect(jsonPath("$.events[0].archived").value(true));
+		mockMvc.perform(get("/api/events").header("Authorization", auth).param("query", "Database     viva #archived"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+		mockMvc.perform(get("/api/events").header("Authorization", auth).param("query", "viva"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.events[0].archived").value(false));
+		mockMvc.perform(get("/api/events/{id}", archived.getId()).header("Authorization", auth))
+				.andExpect(status().isOk());
+		mockMvc.perform(patch("/api/events/{id}/restore", archived.getId()).header("Authorization", otherAuth))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(patch("/api/events/{id}/restore", archived.getId()).header("Authorization", auth))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(get("/api/events").header("Authorization", auth).param("query", "#archived"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+	}
+
+	@Test
+	void archivedSearchPreservesSpacesInTaskNames() throws Exception {
+		User user = createUser();
+		String auth = "Bearer " + accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Task task = new Task(calendar, user, null, "replace     all", null, null, null, 2, false);
+		task.archive(Instant.now());
+		taskRepository.saveAndFlush(task);
+
+		for (String query : new String[]{"#archived replace     all", "replace     all #archived", "replace     #archived all"}) {
+			mockMvc.perform(get("/api/tasks").header("Authorization", auth).param("query", query))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+					.andExpect(jsonPath("$.tasks[0].id").value(task.getId().toString()));
+		}
+	}
+
+	@Test
+	void searchesAndFiltersArchivedTasksWithoutExposingOtherUsers() throws Exception {
+		User user = createUser();
+		String auth = "Bearer " + accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant deadline = Instant.parse("2030-01-15T06:00:00Z");
+		Event event = eventRepository.saveAndFlush(new Event(calendar, user, "Database viva", null,
+				deadline, deadline.plusSeconds(3600), null));
+		Task archived = new Task(calendar, user, event.getId(), "Review chapter", null, deadline, null, 3, true);
+		archived.archive(Instant.now());
+		taskRepository.saveAndFlush(archived);
+		Tag tag = tagRepository.saveAndFlush(new Tag(calendar, "Revision"));
+		taskTagRepository.saveAndFlush(new TaskTag(archived.getId(), tag.getId(), calendar.getId()));
+		taskRepository.saveAndFlush(new Task(calendar, user, null, "Review active", null, deadline, null, 2, false));
+		User other = createUser();
+		OrbitCalendar otherCalendar = createCalendar(other);
+		Task privateTask = new Task(otherCalendar, other, null, "Review private", null, deadline, null, 2, true);
+		privateTask.archive(Instant.now());
+		taskRepository.saveAndFlush(privateTask);
+
+		mockMvc.perform(get("/api/tasks").header("Authorization", auth).param("query", "#ARCHIVED revision")
+				.param("status", "completed").param("sort", "priority").param("size", "1")
+				.param("deadlineFrom", "2030-01-15").param("deadlineTo", "2030-01-15"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.allCount").value(1)).andExpect(jsonPath("$.completedCount").value(1))
+				.andExpect(jsonPath("$.tasks[0].id").value(archived.getId().toString()))
+				.andExpect(jsonPath("$.tasks[0].archived").value(true));
+		for (String query : new String[]{"#archived", "Database viva #archived", "#archived Review chapter"}) {
+			mockMvc.perform(get("/api/tasks").header("Authorization", auth).param("query", query))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+					.andExpect(jsonPath("$.tasks[0].id").value(archived.getId().toString()));
+		}
+		mockMvc.perform(get("/api/tasks").header("Authorization", auth).param("query", "Review"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.tasks[0].archived").value(false));
+		mockMvc.perform(get("/api/tasks/{id}", archived.getId()).header("Authorization", auth))
+				.andExpect(status().isOk());
+		mockMvc.perform(patch("/api/tasks/{id}/restore", archived.getId())
+				.header("Authorization", "Bearer " + accessToken(login(other)))).andExpect(status().isNotFound());
+		mockMvc.perform(patch("/api/tasks/{id}/restore", archived.getId()).header("Authorization", auth))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(get("/api/tasks").header("Authorization", auth).param("query", "#archived"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+	}
+
+	@Test
+	void archivesOnlyOwnedEventsAndKeepsLinkedTasks() throws Exception {
+		User user = createUser();
+		String auth = "Bearer " + accessToken(login(user));
+		String otherAuth = "Bearer " + accessToken(login(createUser()));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant start = Instant.now().plusSeconds(3600);
+		Event event = eventRepository.saveAndFlush(new Event(calendar, user, "Archive event", null, start, start.plusSeconds(3600), null));
+		Task task = taskRepository.saveAndFlush(new Task(calendar, user, event.getId(), "Linked task", null, null, null, 2, false));
+
+		mockMvc.perform(patch("/api/events/{id}/archive", event.getId()).header("Authorization", otherAuth))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(patch("/api/events/{id}/archive", event.getId()).header("Authorization", auth))
+				.andExpect(status().isNoContent());
+		entityManager.flush();
+		entityManager.clear();
+		assertNotNull(eventRepository.findById(event.getId()).orElseThrow().getArchivedAt());
+		assertTrue(eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(event.getId(), user.getId()).isEmpty());
+		assertEquals(event.getId(), taskRepository.findById(task.getId()).orElseThrow().getEventId());
+		mockMvc.perform(get("/api/events").param("query", "Archive event").header("Authorization", auth))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.events.length()").value(0));
+	}
+
+	@Test
+	void archivesOnlyOwnedTasksAndRemovesThemFromActiveLists() throws Exception {
+		User user = createUser();
+		String auth = "Bearer " + accessToken(login(user));
+		String otherAuth = "Bearer " + accessToken(login(createUser()));
+		OrbitCalendar calendar = createCalendar(user);
+		Task task = taskRepository.saveAndFlush(new Task(calendar, user, null, "Archive me", null, null, null, 2, false));
+
+		mockMvc.perform(patch("/api/tasks/{id}/archive", task.getId()).header("Authorization", otherAuth))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(patch("/api/tasks/{id}/archive", task.getId()).header("Authorization", auth))
+				.andExpect(status().isNoContent());
+		entityManager.flush();
+		entityManager.clear();
+		assertTrue(taskRepository.findById(task.getId()).isPresent());
+		assertTrue(taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(task.getId(), user.getId()).isEmpty());
+		mockMvc.perform(get("/api/tasks").param("query", "Archive me").header("Authorization", auth))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.tasks.length()").value(0));
+	}
+
+	@Test
 	void deletesOwnedItemsAndKeepsTasksLinkedToDeletedEvents() throws Exception {
 		User user = createUser();
 		String auth = "Bearer " + accessToken(login(user));
@@ -240,7 +385,8 @@ class TaskControllerIntegrationTests {
 		taskRepository.save(new Task(calendar, user, null, "Done", null, null, null, 2, true));
 		mockMvc.perform(get("/api/events").header("Authorization", "Bearer " + token).param("status", "upcoming").param("size", "1"))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
-				.andExpect(jsonPath("$.events.length()").value(1)).andExpect(jsonPath("$.pastCount").value(1));
+				.andExpect(jsonPath("$.events.length()").value(1)).andExpect(jsonPath("$.allCount").value(3))
+				.andExpect(jsonPath("$.upcomingCount").value(2)).andExpect(jsonPath("$.pastCount").value(1));
 		mockMvc.perform(get("/api/events/sidebar-counts").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.taskCount").value(1))
 				.andExpect(jsonPath("$.eventCount").value(2));

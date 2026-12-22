@@ -11,6 +11,7 @@ export interface TaskListItem {
     priority: 1 | 2 | 3;
     status: 'OPEN' | 'COMPLETED';
     tags: string[];
+    archived: boolean;
 }
 
 export interface TaskListResponse {
@@ -45,6 +46,14 @@ export class TaskApiService {
 
     deleteTask(taskId: string): Observable<void> {
         return this.http.delete<void>(`/api/tasks/${taskId}`);
+    }
+
+    archiveTask(taskId: string): Observable<void> {
+        return this.http.patch<void>(`/api/tasks/${taskId}/archive`, {});
+    }
+
+    restoreTask(taskId: string): Observable<void> {
+        return this.http.patch<void>(`/api/tasks/${taskId}/restore`, {});
     }
 
     createTask(request: TaskCreateRequest): Observable<TaskResponse> {

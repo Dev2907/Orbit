@@ -10,6 +10,7 @@ export interface EventListItem {
   startsAt: string;
   endsAt: string;
   tags: string[];
+  archived: boolean;
 }
 
 export interface EventListResponse {
@@ -50,6 +51,14 @@ export class EventApiService {
 
   deleteEvent(eventId: string): Observable<void> {
     return this.http.delete<void>(`/api/events/${eventId}`);
+  }
+
+  archiveEvent(eventId: string): Observable<void> {
+    return this.http.patch<void>(`/api/events/${eventId}/archive`, {});
+  }
+
+  restoreEvent(eventId: string): Observable<void> {
+    return this.http.patch<void>(`/api/events/${eventId}/restore`, {});
   }
 
   listEvents(query: string, status: 'all' | 'upcoming' | 'past', page: number, size: number,

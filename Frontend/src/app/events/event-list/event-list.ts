@@ -25,6 +25,8 @@ export class EventListPage {
   protected readonly page = signal(1);
   protected readonly loading = signal(false);
   protected readonly error = signal(false);
+  protected readonly archiveError = signal(false);
+  protected readonly restoreError = signal(false);
   private readonly reload = signal(0);
   protected readonly result = signal<EventListResponse | null>(null);
   protected readonly events = computed(() => this.result()?.events ?? []);
@@ -66,6 +68,20 @@ export class EventListPage {
     this.search.set(value); this.page.set(1); this.searchTerms.next(value.trim());
   }
   protected retry(): void { this.reload.update(value => value + 1); }
+  protected archiveEvent(id: string): void {
+    this.archiveError.set(false);
+    this.eventApi.archiveEvent(id).subscribe({
+      next: () => this.retry(),
+      error: () => this.archiveError.set(true),
+    });
+  }
+  protected restoreEvent(id: string): void {
+    this.restoreError.set(false);
+    this.eventApi.restoreEvent(id).subscribe({
+      next: () => this.retry(),
+      error: () => this.restoreError.set(true),
+    });
+  }
   protected deleteEvent(id: string): void {
     if (!confirm('Delete this event? Linked tasks will be kept.')) return;
     this.eventApi.deleteEvent(id).subscribe({

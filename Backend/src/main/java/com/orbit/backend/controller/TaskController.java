@@ -75,6 +75,18 @@ public class TaskController {
 
     public record CompletionRequest(boolean completed) {}
 
+    @PatchMapping("/{taskId}/archive")
+    public ResponseEntity<Void> archive(@PathVariable UUID taskId) {
+        taskService.archive(taskId, authorizationService.requireCurrentUser());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{taskId}/restore")
+    public ResponseEntity<Void> restore(@PathVariable UUID taskId) {
+        taskService.restore(taskId, authorizationService.requireCurrentUser());
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{taskId}")
     public ResponseEntity<Void> delete(@PathVariable UUID taskId) {
         taskService.delete(taskId, authorizationService.requireCurrentUser());

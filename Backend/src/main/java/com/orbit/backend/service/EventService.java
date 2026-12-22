@@ -133,7 +133,7 @@ public class EventService {
 		if (!request.endsAt().isAfter(request.startsAt())) {
 			throw new EventTimeRangeException();
 		}
-		Event event = eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(eventId, user.getId())
+		Event event = eventRepository.findByIdAndCalendar_Owner_Id(eventId, user.getId())
 				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
 		event.update(
 				request.name(),
@@ -199,7 +199,8 @@ public class EventService {
 	public EventListResponse list(User user, String query, String status, int page, int size, String sort,
 			LocalDate rangeFrom, LocalDate rangeTo) {
 		String selectedStatus = status.toLowerCase(Locale.ROOT);
-		String normalizedQuery = query == null ? "" : query.trim();
+		ArchivedSearch filter = ArchivedSearch.parse(query);
+		String normalizedQuery = filter.query();
 		Instant now = Instant.now();
 		Instant rangeStart = rangeFrom == null ? null : rangeFrom.atStartOfDay(applicationZone).toInstant();
 		Instant rangeEnd = rangeTo == null ? null : rangeTo.plusDays(1).atStartOfDay(applicationZone).toInstant();
@@ -211,8 +212,8 @@ public class EventService {
 			return new EventListResponse(List.of(), 0, 0, 0, 0, page, size);
 		}
 		Page<Event> result = rangeStart == null
-				? eventRepository.searchActiveByStatus(user.getId(), normalizedQuery, selectedStatus, now, pageRequest)
-				: eventRepository.searchActiveByRange(user.getId(), normalizedQuery, selectedStatus, now,
+				? eventRepository.searchByStatus(user.getId(), normalizedQuery, selectedStatus, filter.archived(), now, pageRequest)
+				: eventRepository.searchByRange(user.getId(), normalizedQuery, selectedStatus, filter.archived(), now,
 						rangeStart, rangeEnd, pageRequest);
 		List<UUID> ids = result.getContent().stream().map(Event::getId).toList();
 		Map<UUID, List<String>> tags = new HashMap<>();
@@ -223,17 +224,16 @@ public class EventService {
 		}
 		List<EventListResponse.EventItem> items = result.getContent().stream()
 				.map(event -> new EventListResponse.EventItem(event.getId(), event.getName(), event.getStartsAt(),
-						event.getEndsAt(), tags.getOrDefault(event.getId(), List.of())))
+						event.getEndsAt(), tags.getOrDefault(event.getId(), List.of()), event.getArchivedAt() != null))
 				.toList();
-		long all = eventRepository.countByCalendar_Owner_IdAndArchivedAtIsNull(user.getId());
-		long upcoming = eventRepository.countUpcoming(user.getId(), now);
-		long past = eventRepository.countPast(user.getId(), now);
-		return new EventListResponse(items, result.getTotalElements(), all, upcoming, past, page, size);
+		EventRepository.EventCounts counts = eventRepository.countEvents(user.getId(), now, filter.archived());
+		return new EventListResponse(items, result.getTotalElements(), counts.getAllCount(),
+				counts.getUpcomingCount(), counts.getPastCount(), page, size);
 	}
 
 	@Transactional(readOnly = true)
 	public EventResponse get(java.util.UUID eventId, User user) {
-		Event event = eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(eventId, user.getId())
+		Event event = eventRepository.findByIdAndCalendar_Owner_Id(eventId, user.getId())
 				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
 		List<EventLink> links = eventLinkRepository.findAllByEventIdOrderByCreatedAtAsc(eventId);
 		List<EventResponse.PreparationTaskResponse> prepTasks = taskRepository
@@ -250,8 +250,23 @@ public class EventService {
 	}
 
 	@Transactional
-	public void delete(UUID eventId, User user) {
+	public void archive(UUID eventId, User user) {
 		Event event = eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(eventId, user.getId())
+				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
+		event.archive(Instant.now());
+	}
+
+	@Transactional
+	public void restore(UUID eventId, User user) {
+		Event event = eventRepository.findByIdAndCalendar_Owner_Id(eventId, user.getId())
+				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
+		if (event.getArchivedAt() == null) throw new com.orbit.backend.exception.EventUnavailableException();
+		event.restore();
+	}
+
+	@Transactional
+	public void delete(UUID eventId, User user) {
+		Event event = eventRepository.findByIdAndCalendar_Owner_Id(eventId, user.getId())
 				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
 		// The database clears event_id on linked tasks and cascades links and tag associations.
 		eventRepository.delete(event);

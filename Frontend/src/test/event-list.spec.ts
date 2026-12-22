@@ -5,14 +5,36 @@ import { EventApiService, EventListResponse } from '../app/events/event-api.serv
 import { EventListPage } from '../app/events/event-list/event-list';
 
 describe('EventListPage', () => {
+  it('restores an archived event from the row menu', async () => {
+    const response: EventListResponse = {
+      events: [{ id: 'event-1', name: 'Old viva', startsAt: '2026-12-23T09:00:00Z',
+        endsAt: '2026-12-23T10:00:00Z', tags: [], archived: true }],
+      total: 1, allCount: 1, upcomingCount: 1, pastCount: 0, page: 0, size: 10,
+    };
+    const restoreEvent = vi.fn(() => of(undefined));
+    await TestBed.configureTestingModule({ imports: [EventListPage], providers: [provideRouter([]),
+      { provide: EventApiService, useValue: { listEvents: () => of(response), restoreEvent } }] }).compileComponents();
+    const fixture = TestBed.createComponent(EventListPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('orbit-list-item-menu .more') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const restore = fixture.nativeElement.querySelector('.archive') as HTMLButtonElement;
+    expect(restore.textContent?.trim()).toBe('Restore this event');
+    restore.click();
+    expect(restoreEvent).toHaveBeenCalledWith('event-1');
+  });
+
   it('requests the selected page and filters by status', async () => {
     const response: EventListResponse = {
-      events: [{ id: 'event-1', name: 'Viva', startsAt: '2026-12-23T09:00:00Z', endsAt: '2026-12-23T10:00:00Z', tags: ['Study'] }],
+      events: [{ id: 'event-1', name: 'Viva', startsAt: '2026-12-23T09:00:00Z', endsAt: '2026-12-23T10:00:00Z', tags: ['Study'], archived: false }],
       total: 12, allCount: 12, upcomingCount: 10, pastCount: 2, page: 0, size: 10,
     };
     const listEvents = vi.fn(() => of(response));
+    const archiveEvent = vi.fn(() => of(undefined));
     await TestBed.configureTestingModule({ imports: [EventListPage], providers: [provideRouter([]),
-      { provide: EventApiService, useValue: { listEvents } }] }).compileComponents();
+      { provide: EventApiService, useValue: { listEvents, archiveEvent } }] }).compileComponents();
     const fixture = TestBed.createComponent(EventListPage);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -28,5 +50,11 @@ describe('EventListPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(listEvents).toHaveBeenCalledWith('', 'past', 0, 10, 'upcoming', '', '');
+    (fixture.nativeElement.querySelector('orbit-list-item-menu .more') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const archive = fixture.nativeElement.querySelector('.archive') as HTMLButtonElement;
+    expect(archive.textContent?.trim()).toBe('Archive this event');
+    archive.click();
+    expect(archiveEvent).toHaveBeenCalledWith('event-1');
   });
 });

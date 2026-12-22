@@ -11,6 +11,11 @@ import { Component, ElementRef, HostListener, inject, input, output, signal } fr
     </button>
     @if (open()) {
       <div class="popup" [style.top.px]="popupTop()" [style.left.px]="popupLeft()">
+        @if (archived()) {
+          <button type="button" class="archive" (click)="requestRestore()">Restore this {{ itemType() }}</button>
+        } @else {
+          <button type="button" class="archive" (click)="requestArchive()">Archive this {{ itemType() }}</button>
+        }
         <button type="button" class="delete" (click)="requestDelete()">Delete this {{ itemType() }}</button>
       </div>
     }
@@ -22,7 +27,10 @@ import { Component, ElementRef, HostListener, inject, input, output, signal } fr
     .more svg { width: 24px; height: 24px; fill: currentColor; }
     .more:hover, .more[aria-expanded=true] { border-color: #63adf5; color: #e8f0fa; }
     .popup { position: fixed; z-index: 50; padding: 5px; border: 1px solid #28364a; border-radius: 9px; background: #171f2e; box-shadow: 0 8px 24px #0006; }
-    .delete { display: block; width: 156px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: #f28d9d; text-align: left; font-size: 13px; }
+    .archive, .delete { display: block; width: 156px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; text-align: left; font-size: 13px; }
+    .archive { color: #bdc9d8; }
+    .archive:hover { background: #21354d; }
+    .delete { color: #f28d9d; }
     .delete:hover { background: #271b26; }
     button:focus-visible { outline: 2px solid #63adf5; outline-offset: 2px; }
   `,
@@ -30,7 +38,10 @@ import { Component, ElementRef, HostListener, inject, input, output, signal } fr
 export class ListItemMenu {
   readonly itemName = input.required<string>();
   readonly itemType = input.required<'task' | 'event'>();
+  readonly archived = input(false);
   readonly deleteRequested = output<void>();
+  readonly archiveRequested = output<void>();
+  readonly restoreRequested = output<void>();
   protected readonly open = signal(false);
   protected readonly popupTop = signal(0);
   protected readonly popupLeft = signal(0);
@@ -40,7 +51,8 @@ export class ListItemMenu {
   protected positionMenu(): void {
     const rect = this.host.nativeElement.getBoundingClientRect();
     this.popupLeft.set(Math.max(8, rect.right - 168));
-    this.popupTop.set(rect.bottom + 56 > window.innerHeight ? rect.top - 52 : rect.bottom + 4);
+    const height = 84;
+    this.popupTop.set(rect.bottom + height + 4 > window.innerHeight ? Math.max(8, rect.top - height - 4) : rect.bottom + 4);
   }
 
   @HostListener('document:click', ['$event'])
@@ -52,4 +64,6 @@ export class ListItemMenu {
   protected close(): void { this.open.set(false); }
 
   protected requestDelete(): void { this.open.set(false); this.deleteRequested.emit(); }
+  protected requestArchive(): void { this.open.set(false); this.archiveRequested.emit(); }
+  protected requestRestore(): void { this.open.set(false); this.restoreRequested.emit(); }
 }

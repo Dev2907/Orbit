@@ -27,6 +27,8 @@ export class TaskListPage {
   private readonly reload = signal(0);
   protected readonly loading = signal(false);
   protected readonly error = signal(false);
+  protected readonly archiveError = signal(false);
+  protected readonly restoreError = signal(false);
   protected readonly result = signal<TaskListResponse | null>(null);
   protected readonly tasks = computed(() => this.result()?.tasks ?? []);
   protected readonly openCount = computed(() => this.result()?.openCount ?? 0);
@@ -114,6 +116,22 @@ export class TaskListPage {
   }
 
   protected retry(): void { this.reload.update(value => value + 1); }
+
+  protected archiveTask(id: string): void {
+    this.archiveError.set(false);
+    this.taskApi.archiveTask(id).subscribe({
+      next: () => this.retry(),
+      error: () => this.archiveError.set(true),
+    });
+  }
+
+  protected restoreTask(id: string): void {
+    this.restoreError.set(false);
+    this.taskApi.restoreTask(id).subscribe({
+      next: () => this.retry(),
+      error: () => this.restoreError.set(true),
+    });
+  }
 
   protected deleteTask(id: string): void {
     if (!confirm('Delete this task? This cannot be undone.')) return;
