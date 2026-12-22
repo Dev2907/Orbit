@@ -2,6 +2,7 @@ package com.orbit.backend.service;
 
 import com.orbit.backend.dto.TaskCreateRequest;
 import com.orbit.backend.dto.TaskResponse;
+import com.orbit.backend.dto.TaskListResponse;
 import com.orbit.backend.entity.CalendarMembership;
 import com.orbit.backend.entity.OrbitCalendar;
 import com.orbit.backend.entity.Tag;
@@ -22,6 +23,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.UUID;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -170,6 +180,57 @@ public class TaskService {
 		List<TaskLink> links = taskLinkRepository.findAllByTask_IdOrderByCreatedAtAsc(taskId);
 		return toResponse(task, taskTagRepository.findTagNamesByTaskId(taskId), links);
 	}
+
+    @Transactional(readOnly = true)
+    public TaskListResponse list(User user, String query, String status, int page, int size, String sort,
+            LocalDate deadlineFrom, LocalDate deadlineTo) {
+        String selectedStatus = switch (status.toLowerCase(Locale.ROOT)) {
+            case "all" -> null;
+            case "open" -> "OPEN";
+            case "completed" -> "COMPLETED";
+            default -> throw new IllegalArgumentException("Invalid task status");
+        };
+        Sort ordering = switch (sort.toLowerCase(Locale.ROOT)) {
+            case "deadline" -> Sort.by(Sort.Order.asc("deadline").nullsLast(), Sort.Order.desc("createdAt"));
+            case "priority" -> Sort.by(Sort.Order.desc("priority"), Sort.Order.asc("deadline").nullsLast(),
+                    Sort.Order.desc("createdAt"));
+            default -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+        };
+        ZoneId zone = ZoneId.of(DEFAULT_TIME_ZONE);
+        Instant deadlineStart = deadlineFrom == null ? null : deadlineFrom.atStartOfDay(zone).toInstant();
+        Instant deadlineEnd = deadlineTo == null ? null : deadlineTo.plusDays(1).atStartOfDay(zone).toInstant();
+        PageRequest pageRequest = PageRequest.of(page, size, ordering);
+        Page<Task> result = deadlineFrom == null
+                ? taskRepository.searchActive(user.getId(), selectedStatus, query.trim(), pageRequest)
+                : taskRepository.searchActiveByDeadline(user.getId(), selectedStatus, query.trim(), deadlineStart, deadlineEnd,
+                        pageRequest);
+        List<UUID> ids = result.getContent().stream().map(Task::getId).toList();
+        Map<UUID, List<String>> tags = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (Object[] row : taskTagRepository.findTagNamesByTaskIds(ids)) {
+                tags.computeIfAbsent((UUID) row[0], ignored -> new ArrayList<>()).add((String) row[1]);
+            }
+        }
+        List<TaskListResponse.TaskItem> items = result.getContent().stream()
+                .map(task -> {
+                    Event event = task.getEventId() == null ? null : eventRepository.findById(task.getEventId()).orElse(null);
+                    return new TaskListResponse.TaskItem(task.getId(), task.getName(), event == null ? null : event.getName(),
+                            task.getDeadline(), task.getPriority(), task.getStatus(), tags.getOrDefault(task.getId(), List.of()));
+                })
+                .toList();
+        long open = taskRepository.countByCalendar_Owner_IdAndArchivedAtIsNullAndStatus(user.getId(), "OPEN");
+        long completed = taskRepository.countByCalendar_Owner_IdAndArchivedAtIsNullAndStatus(user.getId(), "COMPLETED");
+        long all = taskRepository.countByCalendar_Owner_IdAndArchivedAtIsNull(user.getId());
+        return new TaskListResponse(items, result.getTotalElements(), all, open, completed, page, size);
+    }
+
+    @Transactional
+    public void setCompletion(UUID taskId, boolean completed, User user) {
+        Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
+                .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
+        task.update(task.getEventId(), task.getName(), task.getDescription(), task.getDeadline(),
+                task.getRemindBeforeMinutes(), task.getPriority(), completed);
+    }
 
 	private TaskResponse toResponse(Task task, List<String> tagNames, List<TaskLink> links) {
 		Event event = task.getEventId() == null ? null : eventRepository.findById(task.getEventId()).orElse(null);

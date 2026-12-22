@@ -1,43 +1,33 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { TaskApiService, TaskListResponse } from '../app/tasks/task-api.service';
 import { TaskListPage } from '../app/tasks/task-list/task-list';
 
 describe('TaskListPage', () => {
-  it('uses the ten-task default and resets the page when searching', async () => {
+  it('requests one server page and refreshes after a completion change', async () => {
+    const response: TaskListResponse = {
+      tasks: [{ id: 'task-1', name: 'Read chapter', eventName: 'Study session', deadline: null, priority: 2, status: 'OPEN', tags: ['Study'] }],
+      total: 12, allCount: 12, openCount: 11, completedCount: 1, page: 0, size: 10,
+    };
+    const listTasks = vi.fn(() => of(response));
+    const setCompletion = vi.fn(() => of(undefined));
     await TestBed.configureTestingModule({
       imports: [TaskListPage],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), { provide: TaskApiService, useValue: { listTasks, setCompletion } }],
     }).compileComponents();
     const fixture = TestBed.createComponent(TaskListPage);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.task-row')).toHaveLength(5);
-    expect((fixture.nativeElement.querySelector('[aria-label="Next page"]') as HTMLButtonElement).disabled).toBe(true);
-    expect(fixture.nativeElement.querySelector('.page-summary').textContent).toContain('1–5 of 5');
-    const pageSize = fixture.nativeElement.querySelector('.page-size select') as HTMLSelectElement;
-    expect(pageSize.value).toBe('10');
-    const search = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
-    search.value = 'NLP';
-    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[aria-current="page"]').textContent).toContain('1');
+    expect(listTasks).toHaveBeenCalledWith('', 'all', 0, 10, 'created', '', '');
     expect(fixture.nativeElement.querySelectorAll('.task-row')).toHaveLength(1);
-  });
-
-  it('filters tasks and toggles completion in the preview', async () => {
-    await TestBed.configureTestingModule({
-      imports: [TaskListPage],
-      providers: [provideRouter([])],
-    }).compileComponents();
-    const fixture = TestBed.createComponent(TaskListPage);
+    (fixture.nativeElement.querySelector('[aria-label="Next page"]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const search = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
-    search.value = 'NLP';
-    search.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.task-row')).toHaveLength(1);
+    await fixture.whenStable();
+    expect(listTasks).toHaveBeenCalledWith('', 'all', 1, 10, 'created', '', '');
     const checkbox = fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement;
     checkbox.click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.task-row.completed')).toBeTruthy();
+    expect(setCompletion).toHaveBeenCalledWith('task-1', true);
   });
 });

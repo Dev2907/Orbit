@@ -3,10 +3,20 @@
 .list-heading { margin-bottom: 30px; }
 h1 { margin: 0; font-size: 30px; letter-spacing: -.035em; }
 .subtitle { margin: 6px 0 0; color: #91a3ba; }
-.search-box { display: flex; max-width: 640px; align-items: center; gap: 10px; padding: 0 13px; border: 1px solid #28364a; border-radius: 9px; background: #171f2e; }
+.search-box { display: flex; align-items: center; gap: 10px; padding: 0 13px; border: 1px solid #28364a; border-radius: 9px; background: #171f2e; }
+.search-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: space-between;}
+.search-toolbar .search-box { flex: 1 1 360px; }
 .search-box svg { width: 19px; height: 19px; fill: none; stroke: #91a3ba; stroke-width: 1.8; }
 .search-box input { width: 100%; min-height: 44px; border: 0; outline: none; background: transparent; color: #e8f0fa; font: inherit; }
 .search-box:focus-within { border-color: #63adf5; }
+.filter-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: #91a3ba; font-size: 13px; }
+.filter-controls label { display: inline-flex; align-items: center; gap: 8px; }
+.date-filter { display: inline-flex; align-items: center; gap: 8px; }
+.date-filter orbit-calendar-selector { width: 220px; }
+.filter-controls select, .filter-controls input { min-height: 38px; padding: 0 10px; border: 1px solid #28364a; border-radius: 8px; background: #171f2e; color: #e8f0fa; font: inherit; }
+.filter-controls input { color-scheme: dark; }
+.filter-controls select:focus-visible, .filter-controls input:focus-visible { outline: 2px solid #63adf5; outline-offset: 2px; }
+.clear-filter { min-height: 38px; padding: 0 10px; border: 1px solid #28364a; border-radius: 8px; background: transparent; color: #63adf5; cursor: pointer; font: inherit; }
 .list-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 20px 0 16px; }
 .status-tabs { display: flex; gap: 4px; }
 .status-tabs button { min-height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #91a3ba; font: inherit; font-size: 13px; cursor: pointer; }
@@ -14,23 +24,29 @@ h1 { margin: 0; font-size: 30px; letter-spacing: -.035em; }
 .result-count { color: #91a3ba; font-size: 13px; }
 .mobile-tab, .mobile-subtitle { display: none; }
 .list-panel { overflow: hidden; border: 1px solid #28364a; border-radius: 12px; background: #131a26; }
-.list-columns, .task-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(70px, .2fr) minmax(110px, .4fr) minmax(100px, .35fr); gap: 14px; align-items: center; padding: 14px 22px; }
+.list-columns, .task-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(120px, .65fr) minmax(70px, .2fr) minmax(110px, .4fr) minmax(100px, .35fr); gap: 14px; align-items: center; padding: 14px 22px; }
 .list-columns { background: #171f2e; color: #91a3ba; font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .task-row { min-height: 84px; border-top: 1px solid #28364a; }
 .task-name { display: flex; align-items: center; gap: 11px; }
+.task-link { color: #e8f0fa; font-weight: 650; text-decoration: none; }
+.task-link:hover { color: #63adf5; text-decoration: underline; }
 .check { position: relative; display: grid; width: 20px; height: 20px; flex: 0 0 20px; cursor: pointer; }
 .check input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .check span { border: 1.5px solid #60738c; border-radius: 5px; background: #171f2e; }
 .check input:checked + span { border-color: #57d1b8; background: #57d1b8; }
 .check input:checked + span::after { display: block; width: 9px; height: 5px; margin: 4px auto; border-bottom: 2px solid #090e17; border-left: 2px solid #090e17; content: ''; transform: rotate(-45deg); }
 .check input:focus-visible + span { outline: 2px solid #63adf5; outline-offset: 3px; }
-.completed strong { color: #91a3ba; text-decoration: line-through; }
+.completed .task-link { color: #91a3ba; text-decoration: line-through; }
 .priority { font-size: 13px; font-weight: 650; }
 .high { color: #f5b85c; } .medium { color: #b29cff; } .low { color: #63adf5; }
 .deadline { color: #bdc9d8; font-size: 14px; }
+.event-name { overflow: hidden; color: #bdc9d8; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .tags span { padding: 4px 8px; border-radius: 6px; background: #25283e; color: #c6baff; font-size: 12px; }
 .empty { padding: 22px; color: #91a3ba; }
+.list-error { color: #f5b85c; }
+.list-error button { border: 0; background: transparent; color: #63adf5; cursor: pointer; text-decoration: underline; }
+.list-loading { color: #91a3ba; }
 .pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; color: #91a3ba; font-size: 13px; }
 .page-size { display: inline-flex; align-items: center; gap: 8px; }
 .page-size select { min-height: 34px; padding: 0 8px; border: 1px solid #28364a; border-radius: 7px; background: #171f2e; color: #e8f0fa; font: inherit; }
@@ -48,10 +64,11 @@ h1 { margin: 0; font-size: 30px; letter-spacing: -.035em; }
   .list-toolbar { margin: 12px 0; }
   .list-panel { display: grid; gap: 8px; border: 0; background: transparent; }
   .list-columns { display: none; }
-  .task-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; min-height: 94px; padding: 12px; border: 1px solid #28364a; border-radius: 9px; background: #131a26; }
+  .task-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; min-height: 108px; padding: 12px; border: 1px solid #28364a; border-radius: 9px; background: #131a26; }
   .task-name { grid-column: 1 / -1; }
-  .deadline { grid-column: 1; grid-row: 2; margin-left: 31px; }
-  .priority { grid-column: 2; grid-row: 2; align-self: center; text-align: right; }
-  .tags { grid-column: 1 / -1; grid-row: 3; margin-left: 31px; }
+  .event-name { grid-column: 1 / -1; grid-row: 2; margin-left: 31px; }
+  .deadline { grid-column: 1; grid-row: 3; margin-left: 31px; }
+  .priority { grid-column: 2; grid-row: 3; align-self: center; text-align: right; }
+  .tags { grid-column: 1 / -1; grid-row: 4; margin-left: 31px; }
   .pagination { flex-wrap: wrap; }
 }

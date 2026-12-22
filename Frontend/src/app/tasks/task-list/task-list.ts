@@ -1,59 +1,93 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { catchError, debounceTime, distinctUntilChanged, finalize, of, Subject, switchMap } from 'rxjs';
+import { TaskApiService, TaskListResponse } from '../task-api.service';
 import { TaskPriority } from '../task-create-request';
-
-interface ListTask {
-  id: string;
-  name: string;
-  deadline: string | null;
-  priority: TaskPriority;
-  tags: string[];
-  completed: boolean;
-}
+import { CalendarDateRange, CalendarSelectorComponent } from '../../shared/calendar-selector/calendar-selector';
 
 @Component({
   selector: 'orbit-task-list',
+  imports: [RouterLink, CalendarSelectorComponent],
   templateUrl: './task-list.html',
   styleUrl: './task-list.css',
 })
 export class TaskListPage {
+  private readonly taskApi = inject(TaskApiService);
+  private readonly searchTerms = new Subject<string>();
+  protected readonly search = signal('');
+  private readonly query = signal('');
+  protected readonly status = signal<'all' | 'open' | 'completed'>('all');
   protected readonly pageSize = signal(10);
-  // Sample data for the frontend preview until the list API is connected.
-  protected readonly tasks = signal<ListTask[]>([
-    { id: '1', name: 'Finish NLP lecture notes', deadline: '2026-12-23', priority: 3, tags: ['NLP', 'Study'], completed: false },
-    { id: '2', name: 'Review system design notes', deadline: '2026-12-16', priority: 2, tags: ['Study', 'Systems'], completed: false },
-    { id: '3', name: 'Submit database assignment', deadline: '2026-12-18', priority: 3, tags: ['College', 'Deadline'], completed: false },
-    { id: '4', name: 'Prepare viva questions', deadline: '2026-12-23', priority: 2, tags: ['Viva', 'College'], completed: true },
-    { id: '5', name: 'Review database schema', deadline: null, priority: 1, tags: ['Project'], completed: false },
-  ]);
-  protected readonly status = signal<'all' | 'open' | 'done'>('all');
-  protected readonly openCount = computed(() => this.tasks().filter(task => !task.completed).length);
-  protected readonly doneCount = computed(() => this.tasks().length - this.openCount());
-  protected setStatus(status: 'all' | 'open' | 'done'): void {
+  protected readonly sort = signal<'created' | 'deadline' | 'priority'>('created');
+  protected readonly deadlineFrom = signal('');
+  protected readonly deadlineTo = signal('');
+  protected readonly page = signal(1);
+  private readonly reload = signal(0);
+  protected readonly loading = signal(false);
+  protected readonly error = signal(false);
+  protected readonly result = signal<TaskListResponse | null>(null);
+  protected readonly tasks = computed(() => this.result()?.tasks ?? []);
+  protected readonly openCount = computed(() => this.result()?.openCount ?? 0);
+  protected readonly doneCount = computed(() => this.result()?.completedCount ?? 0);
+  protected readonly allCount = computed(() => this.result()?.allCount ?? 0);
+  protected readonly total = computed(() => this.result()?.total ?? 0);
+  protected readonly totalPages = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
+  protected readonly pageNumbers = computed(() =>
+    Array.from({ length: this.totalPages() }, (_, index) => index + 1));
+  protected readonly pageStart = computed(() => this.total() ? (this.page() - 1) * this.pageSize() + 1 : 0);
+  protected readonly pageEnd = computed(() => Math.min(this.page() * this.pageSize(), this.total()));
+  private readonly request = computed(() => ({
+    query: this.query(), status: this.status(), page: this.page(), size: this.pageSize(), sort: this.sort(),
+    deadlineFrom: this.deadlineFrom(), deadlineTo: this.deadlineTo(), reload: this.reload(),
+  }));
+
+  constructor() {
+    this.searchTerms.pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(query => this.query.set(query));
+    toObservable(this.request).pipe(
+      switchMap(({ query, status, page, size, sort, deadlineFrom, deadlineTo }) => {
+        this.loading.set(true);
+        this.error.set(false);
+        return this.taskApi.listTasks(query, status, page - 1, size, sort, deadlineFrom, deadlineTo).pipe(
+          catchError(() => {
+            this.error.set(true);
+            return of(null);
+          }),
+          finalize(() => this.loading.set(false)),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe(result => {
+      this.result.set(result);
+      if (result && this.page() > this.totalPages()) this.page.set(this.totalPages());
+    });
+  }
+
+  protected setStatus(status: 'all' | 'open' | 'completed'): void {
     this.status.set(status);
     this.page.set(1);
   }
-  protected readonly search = signal('');
-  protected readonly visibleTasks = computed(() => {
-    const query = this.search().trim().toLocaleLowerCase();
-    return this.tasks().filter((task) =>
-      (this.status() === 'all' || (this.status() === 'done') === task.completed)
-      && task.name.toLocaleLowerCase().includes(query));
-  });
-  protected readonly page = signal(1);
-  protected readonly totalPages = computed(() => Math.max(1, Math.ceil(this.visibleTasks().length / this.pageSize())));
-  protected readonly currentPage = computed(() => Math.min(this.page(), this.totalPages()));
-  protected readonly pageNumbers = computed(() =>
-    Array.from({ length: this.totalPages() }, (_, index) => index + 1));
-  protected readonly pageTasks = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize();
-    return this.visibleTasks().slice(start, start + this.pageSize());
-  });
-  protected readonly pageStart = computed(() =>
-    this.visibleTasks().length ? (this.currentPage() - 1) * this.pageSize() + 1 : 0);
-  protected readonly pageEnd = computed(() => Math.min(this.currentPage() * this.pageSize(), this.visibleTasks().length));
 
   protected changePageSize(event: Event): void {
     this.pageSize.set(Number((event.target as HTMLSelectElement).value));
+    this.page.set(1);
+  }
+
+  protected changeSort(event: Event): void {
+    this.sort.set((event.target as HTMLSelectElement).value as 'created' | 'deadline' | 'priority');
+    this.page.set(1);
+  }
+
+  protected changeDeadline(range: CalendarDateRange): void {
+    this.deadlineFrom.set(range.start);
+    this.deadlineTo.set(range.end);
+    this.page.set(1);
+  }
+
+  protected clearDeadline(): void {
+    this.deadlineFrom.set('');
+    this.deadlineTo.set('');
     this.page.set(1);
   }
 
@@ -62,13 +96,23 @@ export class TaskListPage {
   }
 
   protected updateSearch(event: Event): void {
-    this.search.set((event.target as HTMLInputElement).value);
+    const value = (event.target as HTMLInputElement).value;
+    this.search.set(value);
     this.page.set(1);
+    this.searchTerms.next(value.trim());
   }
 
-  protected toggleTask(id: string): void {
-    this.tasks.update((tasks) => tasks.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
+  protected toggleTask(id: string, completed: boolean, event: Event): void {
+    this.taskApi.setCompletion(id, completed).subscribe({
+      next: () => this.reload.update(value => value + 1),
+      error: () => {
+        this.error.set(true);
+        (event.target as HTMLInputElement).checked = !completed;
+      },
+    });
   }
+
+  protected retry(): void { this.reload.update(value => value + 1); }
 
   protected priorityLabel(priority: TaskPriority): string {
     return { 1: 'Low', 2: 'Medium', 3: 'High' }[priority];
@@ -76,8 +120,7 @@ export class TaskListPage {
 
   protected formatDeadline(deadline: string | null): string {
     if (!deadline) return 'No deadline';
-    const [year, month, day] = deadline.split('-').map(Number);
     return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-      .format(new Date(year, month - 1, day));
+      .format(new Date(deadline));
   }
 }

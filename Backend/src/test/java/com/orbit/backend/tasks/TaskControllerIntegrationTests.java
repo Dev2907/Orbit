@@ -4,6 +4,8 @@ import com.orbit.backend.entity.CalendarMembership;
 import com.orbit.backend.entity.Event;
 import com.orbit.backend.entity.OrbitCalendar;
 import com.orbit.backend.entity.Task;
+import com.orbit.backend.entity.TaskTag;
+import com.orbit.backend.entity.Tag;
 import com.orbit.backend.entity.User;
 import com.orbit.backend.repository.CalendarMembershipRepository;
 import com.orbit.backend.repository.EventRepository;
@@ -32,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -84,6 +87,68 @@ class TaskControllerIntegrationTests {
 		mockMvc.perform(get("/api/tasks/tags")).andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/events/selectable").param("query", "V"))
 				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/tasks")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void listsOnlyRequestedPageAndSearchesAcrossAllTasks() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant eventStart = Instant.now().plus(Duration.ofDays(1));
+		Event event = eventRepository.saveAndFlush(new Event(calendar, user, "Project planning", null,
+				eventStart, eventStart.plus(Duration.ofHours(1)), null));
+		Task eventTask = taskRepository.save(new Task(calendar, user, event.getId(), "Read chapter 0", null,
+				 null, null, 2, false));
+		for (int index = 1; index < 12; index++) {
+			taskRepository.save(new Task(calendar, user, null, "Read chapter " + index, null,
+				 null, null, 2, index == 11));
+		}
+		Tag tag = tagRepository.save(new Tag(calendar, "backend"));
+		taskTagRepository.save(new TaskTag(eventTask.getId(), tag.getId(), calendar.getId()));
+		User other = createUser();
+		OrbitCalendar otherCalendar = createCalendar(other);
+		taskRepository.save(new Task(otherCalendar, other, null, "Read private chapter", null,
+				null, null, 2, false));
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("page", "1").param("size", "10"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.tasks.length()").value(2))
+			.andExpect(jsonPath("$.total").value(12))
+			.andExpect(jsonPath("$.openCount").value(11))
+			.andExpect(jsonPath("$.completedCount").value(1));
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("query", "chapter 11").param("status", "completed"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.tasks.length()").value(1))
+			.andExpect(jsonPath("$.total").value(1));
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("query", "Project planning"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.tasks[0].eventName").value("Project planning"));
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("query", "backend"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.tasks[0].name").value("Read chapter 0"));
+		Task selected = taskRepository.findAll().stream()
+				.filter(task -> task.getName().equals("Read chapter 0")).findFirst().orElseThrow();
+		mockMvc.perform(patch("/api/tasks/{taskId}/completion", selected.getId())
+				.header("Authorization", "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"completed\":true}"))
+			.andExpect(status().isNoContent());
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("status", "completed"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.total").value(2));
+		mockMvc.perform(patch("/api/tasks/{taskId}/completion", selected.getId())
+				.header("Authorization", "Bearer " + accessToken(login(other)))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"completed\":false}"))
+			.andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("size", "100"))
+			.andExpect(status().isBadRequest());
 	}
 
 	@Test
