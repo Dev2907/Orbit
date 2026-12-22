@@ -213,10 +213,14 @@ public class TaskService {
                 tags.computeIfAbsent((UUID) row[0], ignored -> new ArrayList<>()).add((String) row[1]);
             }
         }
+        List<UUID> eventIds = result.getContent().stream().map(Task::getEventId).filter(java.util.Objects::nonNull).distinct().toList();
+        Map<UUID, String> eventNames = new HashMap<>();
+        if (!eventIds.isEmpty()) {
+            eventRepository.findAllById(eventIds).forEach(event -> eventNames.put(event.getId(), event.getName()));
+        }
         List<TaskListResponse.TaskItem> items = result.getContent().stream()
                 .map(task -> {
-                    Event event = task.getEventId() == null ? null : eventRepository.findById(task.getEventId()).orElse(null);
-                    return new TaskListResponse.TaskItem(task.getId(), task.getName(), event == null ? null : event.getName(),
+                    return new TaskListResponse.TaskItem(task.getId(), task.getName(), eventNames.get(task.getEventId()),
                             task.getDeadline(), task.getPriority(), task.getStatus(), tags.getOrDefault(task.getId(), List.of()));
                 })
                 .toList();
