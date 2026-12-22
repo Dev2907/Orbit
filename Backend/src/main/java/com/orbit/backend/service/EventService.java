@@ -249,6 +249,14 @@ public class EventService {
 				linkResponses, prepTasks);
 	}
 
+	@Transactional
+	public void delete(UUID eventId, User user) {
+		Event event = eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(eventId, user.getId())
+				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
+		// The database clears event_id on linked tasks and cascades links and tag associations.
+		eventRepository.delete(event);
+	}
+
 	private EventResponse toResponse(
 			Event event,
 			java.util.UUID calendarId,

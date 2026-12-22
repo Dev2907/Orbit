@@ -40,7 +40,7 @@
   @if (error()) { <p class="list-error" role="alert">Could not load tasks. <button type="button" (click)="retry()">Retry</button></p> }
   @if (loading()) { <p class="list-loading" role="status">Loading tasks…</p> }
   <div class="list-panel">
-    <div class="list-columns" aria-hidden="true"><span>Task</span><span>Event</span><span>Priority</span><span>Deadline</span><span>Tags</span></div>
+    <div class="list-columns" aria-hidden="true"><span>Task</span><span>Event</span><span>Priority</span><span>Deadline</span><span>Tags</span><span>Action</span></div>
     @for (task of tasks(); track task.id) {
       <div class="task-row" [class.completed]="task.status === 'COMPLETED'">
         <div class="task-name">
@@ -54,6 +54,7 @@
         <span class="priority" [class.high]="task.priority === 3" [class.medium]="task.priority === 2" [class.low]="task.priority === 1">{{ priorityLabel(task.priority) }}</span>
         <span class="deadline">{{ formatDeadline(task.deadline) }}</span>
         <div class="tags">@for (tag of task.tags; track tag) { <span>{{ tag }}</span> }</div>
+        <orbit-list-item-menu [itemName]="task.name" itemType="task" (deleteRequested)="deleteTask(task.id)" />
       </div>
     } @empty {
       @if (!loading() && !error()) { <p class="empty">No tasks match your search.</p> }

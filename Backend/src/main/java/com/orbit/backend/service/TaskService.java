@@ -231,6 +231,13 @@ public class TaskService {
     }
 
     @Transactional
+    public void delete(UUID taskId, User user) {
+        Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
+                .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
+        taskRepository.delete(task);
+    }
+
+    @Transactional
     public void setCompletion(UUID taskId, boolean completed, User user) {
         Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
                 .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);

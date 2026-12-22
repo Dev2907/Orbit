@@ -48,6 +48,10 @@ export class EventApiService {
     return this.http.put<EventResponse>(`/api/events/${eventId}`, request);
   }
 
+  deleteEvent(eventId: string): Observable<void> {
+    return this.http.delete<void>(`/api/events/${eventId}`);
+  }
+
   listEvents(query: string, status: 'all' | 'upcoming' | 'past', page: number, size: number,
     sort: 'upcoming' | 'recent', dateFrom: string, dateTo: string): Observable<EventListResponse> {
     const params = new HttpParams()

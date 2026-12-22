@@ -1,13 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { ListItemMenu } from '../../shared/list-item-menu/list-item-menu';
 import { catchError, debounceTime, distinctUntilChanged, finalize, of, Subject, switchMap } from 'rxjs';
 import { CalendarDateRange, CalendarSelectorComponent } from '../../shared/calendar-selector/calendar-selector';
 import { EventApiService, EventListResponse } from '../event-api.service';
 
 @Component({
   selector: 'orbit-event-list',
-  imports: [RouterLink, CalendarSelectorComponent],
+  imports: [RouterLink, CalendarSelectorComponent, ListItemMenu],
   templateUrl: './event-list.html',
   styleUrl: './event-list.css',
 })
@@ -65,6 +66,13 @@ export class EventListPage {
     this.search.set(value); this.page.set(1); this.searchTerms.next(value.trim());
   }
   protected retry(): void { this.reload.update(value => value + 1); }
+  protected deleteEvent(id: string): void {
+    if (!confirm('Delete this event? Linked tasks will be kept.')) return;
+    this.eventApi.deleteEvent(id).subscribe({
+      next: () => this.retry(),
+      error: () => this.error.set(true),
+    });
+  }
   protected formatDate(value: string): string { return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(value)); }
   protected formatTime(value: string): string { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(value)); }
 }

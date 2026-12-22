@@ -34,6 +34,17 @@ export class EventFormPage {
   protected readonly saveError = signal('');
   protected readonly rangeError = signal('');
   protected readonly createdEvent = signal<EventResponse | null>(null);
+  protected readonly deleting = signal(false);
+
+  protected deleteEvent(): void {
+    const event = this.createdEvent();
+    if (!event || this.deleting() || !confirm('Delete this event? Linked tasks will be kept.')) return;
+    this.deleting.set(true);
+    this.eventApi.deleteEvent(event.id).subscribe({
+      next: () => { void this.router.navigate(['/events']); },
+      error: () => { this.deleting.set(false); this.saveError.set('Could not delete the event. Please try again.'); },
+    });
+  }
   private readonly savedSnapshot = signal<string | null>(null);
   protected readonly tags = signal<string[]>([]);
   protected readonly tagDraft = signal('');

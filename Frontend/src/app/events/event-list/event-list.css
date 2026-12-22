@@ -11,7 +11,7 @@
 .list-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 20px 0 16px; } .status-tabs { display: flex; gap: 4px; }
 .status-tabs button { min-height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #91a3ba; font: inherit; font-size: 13px; cursor: pointer; }
 .status-tabs button.active { border-color: #28364a; background: #171f2e; color: #e8f0fa; font-weight: 650; } .result-count { color: #91a3ba; font-size: 13px; }
-.list-panel { overflow: hidden; border: 1px solid #28364a; border-radius: 12px; background: #131a26; }
+.list-panel { border: 1px solid #28364a; border-radius: 12px; background: #131a26; }
 .list-columns, .event-row { display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(150px, .8fr) minmax(150px, .8fr) minmax(120px, .7fr); gap: 14px; align-items: center; padding: 14px 22px; }
 .list-columns { background: #171f2e; color: #91a3ba; font-size: 11px; font-weight: 700; text-transform: uppercase; } .event-row { min-height: 78px; border-top: 1px solid #28364a; color: inherit; text-decoration: none; }
 .event-row:hover { background: #171f2e; } .event-name { display: flex; align-items: center; gap: 11px; font-weight: 650; } .event-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: #53cdb7; box-shadow: 0 0 0 4px rgba(83,205,183,.12); }
@@ -28,4 +28,13 @@
   .event-name { grid-column: 1 / -1; } .date-time { display: grid; gap: 2px; min-width: 0; font-size: 12px; } .date-label { display: block; color: #91a3ba; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; } .time-value { font-size: 11px; }
   .tags { grid-column: 1 / -1; }
   .pagination { flex-wrap: wrap; }
+}
+.list-columns, .event-row { grid-template-columns: minmax(150px, 1.4fr) minmax(120px, .8fr) minmax(120px, .8fr) minmax(90px, .7fr) 34px; }
+.event-link { color: inherit; text-decoration: none; }
+.event-link:hover { color: #63adf5; text-decoration: underline; }
+@media (max-width: 720px) {
+  .event-row { position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .event-name { grid-column: 1 / -1; }
+  .tags { grid-column: 1 / -1; padding-right: 40px; }
+  .event-row orbit-list-item-menu { position: absolute; right: 12px; bottom: 12px; }
 }

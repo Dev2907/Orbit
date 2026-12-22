@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { ListItemMenu } from '../../shared/list-item-menu/list-item-menu';
 import { catchError, debounceTime, distinctUntilChanged, finalize, of, Subject, switchMap } from 'rxjs';
 import { TaskApiService, TaskListResponse } from '../task-api.service';
 import { TaskPriority } from '../task-create-request';
@@ -8,7 +9,7 @@ import { CalendarDateRange, CalendarSelectorComponent } from '../../shared/calen
 
 @Component({
   selector: 'orbit-task-list',
-  imports: [RouterLink, CalendarSelectorComponent],
+  imports: [RouterLink, CalendarSelectorComponent, ListItemMenu],
   templateUrl: './task-list.html',
   styleUrl: './task-list.css',
 })
@@ -113,6 +114,14 @@ export class TaskListPage {
   }
 
   protected retry(): void { this.reload.update(value => value + 1); }
+
+  protected deleteTask(id: string): void {
+    if (!confirm('Delete this task? This cannot be undone.')) return;
+    this.taskApi.deleteTask(id).subscribe({
+      next: () => this.retry(),
+      error: () => this.error.set(true),
+    });
+  }
 
   protected priorityLabel(priority: TaskPriority): string {
     return { 1: 'Low', 2: 'Medium', 3: 'High' }[priority];

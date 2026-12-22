@@ -43,6 +43,10 @@ export class TaskApiService {
         return this.http.patch<void>(`/api/tasks/${taskId}/completion`, { completed });
     }
 
+    deleteTask(taskId: string): Observable<void> {
+        return this.http.delete<void>(`/api/tasks/${taskId}`);
+    }
+
     createTask(request: TaskCreateRequest): Observable<TaskResponse> {
         return this.http.post<TaskResponse>('/api/tasks', request);
     }

@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -88,6 +89,25 @@ class TaskControllerIntegrationTests {
 
 	@Autowired
 	private EntityManager entityManager;
+
+	@Test
+	void deletesOwnedItemsAndKeepsTasksLinkedToDeletedEvents() throws Exception {
+		User user = createUser();
+		String auth = "Bearer " + accessToken(login(user));
+		String otherAuth = "Bearer " + accessToken(login(createUser()));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant start = Instant.now().plusSeconds(3600);
+		Event event = eventRepository.saveAndFlush(new Event(calendar, user, "Viva", null, start, start.plusSeconds(3600), null));
+		Task task = taskRepository.saveAndFlush(new Task(calendar, user, event.getId(), "Prepare", null, null, null, 2, false));
+		mockMvc.perform(delete("/api/events/{id}", event.getId()).header("Authorization", otherAuth)).andExpect(status().isBadRequest());
+		mockMvc.perform(delete("/api/tasks/{id}", task.getId()).header("Authorization", otherAuth)).andExpect(status().isNotFound());
+		mockMvc.perform(delete("/api/events/{id}", event.getId()).header("Authorization", auth)).andExpect(status().isNoContent());
+		entityManager.flush();
+		entityManager.clear();
+		assertEquals(null, taskRepository.findById(task.getId()).orElseThrow().getEventId());
+		mockMvc.perform(delete("/api/tasks/{id}", task.getId()).header("Authorization", auth)).andExpect(status().isNoContent());
+		assertTrue(taskRepository.findById(task.getId()).isEmpty());
+	}
 
 	@Test
 	void readsAndUpdatesTasksAndEventsWithOwnershipChecks() throws Exception {

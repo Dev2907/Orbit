@@ -134,6 +134,7 @@
 
       <footer class="form-actions">
         <button class="cancel-button" type="button" (click)="cancel()">Cancel</button>
+        @if (createdTask()) { <button class="delete-button" type="button" [disabled]="deleting() || saving()" (click)="deleteTask()">{{ deleting() ? 'Deleting…' : 'Delete task' }}</button> }
         <button class="save-button" type="submit" [disabled]="!canSave()">
           @if (saving()) { Saving… } @else if (createdTask()) { Save changes } @else { Save task }
         </button>

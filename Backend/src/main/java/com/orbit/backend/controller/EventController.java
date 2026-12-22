@@ -17,6 +17,7 @@ import com.orbit.backend.service.ScheduleCountService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -96,5 +97,11 @@ public class EventController {
 	public EventResponse update(@PathVariable UUID eventId, @Valid @RequestBody EventCreateRequest request) {
 		User user = authorizationService.requireCurrentUser();
 		return eventService.update(eventId, request, user);
+	}
+
+	@DeleteMapping("/{eventId}")
+	public ResponseEntity<Void> delete(@PathVariable UUID eventId) {
+		eventService.delete(eventId, authorizationService.requireCurrentUser());
+		return ResponseEntity.noContent().build();
 	}
 }

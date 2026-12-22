@@ -25,6 +25,17 @@ export class TaskFormPage {
   protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   protected readonly createdTask = signal<TaskResponse | null>(null);
+  protected readonly deleting = signal(false);
+
+  protected deleteTask(): void {
+    const task = this.createdTask();
+    if (!task || this.deleting() || !confirm('Delete this task? This cannot be undone.')) return;
+    this.deleting.set(true);
+    this.taskApi.deleteTask(task.id).subscribe({
+      next: () => { void this.router.navigate(['/tasks']); },
+      error: () => { this.deleting.set(false); this.saveError.set('Could not delete the task. Please try again.'); },
+    });
+  }
   private readonly savedSnapshot = signal<string | null>(null);
   protected readonly tags = signal<string[]>([]);
   protected readonly tagDraft = signal('');

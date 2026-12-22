@@ -23,7 +23,7 @@ h1 { margin: 0; font-size: 30px; letter-spacing: -.035em; }
 .status-tabs button.active { border-color: #28364a; background: #171f2e; color: #e8f0fa; font-weight: 650; }
 .result-count { color: #91a3ba; font-size: 13px; }
 .mobile-tab, .mobile-subtitle { display: none; }
-.list-panel { overflow: hidden; border: 1px solid #28364a; border-radius: 12px; background: #131a26; }
+.list-panel { border: 1px solid #28364a; border-radius: 12px; background: #131a26; }
 .list-columns, .task-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(120px, .65fr) minmax(70px, .2fr) minmax(110px, .4fr) minmax(100px, .35fr); gap: 14px; align-items: center; padding: 14px 22px; }
 .list-columns { background: #171f2e; color: #91a3ba; font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .task-row { min-height: 84px; border-top: 1px solid #28364a; }
@@ -71,4 +71,10 @@ h1 { margin: 0; font-size: 30px; letter-spacing: -.035em; }
   .priority { grid-column: 2; grid-row: 3; align-self: center; text-align: right; }
   .tags { grid-column: 1 / -1; grid-row: 4; margin-left: 31px; }
   .pagination { flex-wrap: wrap; }
+}
+.list-columns, .task-row { grid-template-columns: minmax(150px, 1fr) minmax(100px, .65fr) minmax(70px, .2fr) minmax(100px, .4fr) minmax(90px, .35fr) 34px; }
+@media (max-width: 720px) {
+  .task-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .task-row .tags { grid-column: 1; }
+  .task-row orbit-list-item-menu { grid-column: 2; grid-row: 4; }
 }
