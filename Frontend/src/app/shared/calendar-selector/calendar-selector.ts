@@ -69,6 +69,10 @@ export class CalendarSelectorComponent {
 
   protected dayNumber(day: string): number { return Number(day.slice(-2)); }
 
+  protected isToday(day: string): boolean {
+    return day === this.dateKey(new Date());
+  }
+
   protected get dateRangeLabel(): string {
     const start = this.startDate();
     const end = this.endDate();

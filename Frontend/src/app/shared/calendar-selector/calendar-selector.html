@@ -46,9 +46,11 @@
                         <button
                             type="button"
                             class="calendar-day"
+                            [class.today]="isToday(day)"
                             [class.range-edge]="dayState(day) === 'range-edge'"
                             [class.range-between]="dayState(day) === 'range-between'"
                             [attr.aria-label]="day"
+                            [attr.aria-current]="isToday(day) ? 'date' : null"
                             [attr.aria-pressed]="!!dayState(day)"
                             (click)="selectDate(day)"
                         >

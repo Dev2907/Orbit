@@ -16,5 +16,6 @@
 .calendar-day:hover, .calendar-heading button:hover { background: #243247; }
 .calendar-day.range-between { background: #21443f; color: #a5eddd; }
 .calendar-day.range-edge, .calendar-day.range-edge:hover { background: #53cdb7; color: #09111c; font-weight: 700; }
+.calendar-day.today { box-shadow: inset 0 0 0 2px #63adf5; font-weight: 700; }
 .calendar-day:focus-visible, .calendar-heading button:focus-visible { outline: 2px solid #a4d2ff; outline-offset: 2px; }
 .range-calendar .field-hint { margin: 10px 0 0; }
