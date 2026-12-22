@@ -91,6 +91,59 @@ class TaskControllerIntegrationTests {
 	private EntityManager entityManager;
 
 	@Test
+	void aggregatesArchiveCountsInOneStatementPerList() {
+		User user = createUser();
+		OrbitCalendar calendar = createCalendar(user);
+		Instant now = Instant.parse("2030-01-15T12:00:00Z");
+		taskRepository.save(new Task(calendar, user, null, "Open", null, null, null, 2, false));
+		taskRepository.save(new Task(calendar, user, null, "Done", null, null, null, 2, true));
+		Task archivedTask = new Task(calendar, user, null, "Archived", null, null, null, 2, true);
+		archivedTask.archive(now);
+		taskRepository.save(archivedTask);
+		eventRepository.save(new Event(calendar, user, "Upcoming", null, now, now.plusSeconds(60), null));
+		Event past = new Event(calendar, user, "Past", null, now.minusSeconds(120), now.minusSeconds(60), null);
+		past.archive(now);
+		eventRepository.save(past);
+		entityManager.flush();
+		entityManager.clear();
+
+		var stats = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+		boolean wasEnabled = stats.isStatisticsEnabled();
+		stats.setStatisticsEnabled(true);
+		try {
+			stats.clear();
+			var tasks = taskRepository.countTasks(user.getId(), false);
+			assertEquals(2, tasks.getAllCount());
+			assertEquals(1, tasks.getOpenCount());
+			assertEquals(1, tasks.getCompletedCount());
+			assertEquals(1, stats.getPrepareStatementCount());
+
+			stats.clear();
+			var archivedTasks = taskRepository.countTasks(user.getId(), true);
+			assertEquals(1, archivedTasks.getAllCount());
+			assertEquals(0, archivedTasks.getOpenCount());
+			assertEquals(1, archivedTasks.getCompletedCount());
+			assertEquals(1, stats.getPrepareStatementCount());
+
+			stats.clear();
+			var events = eventRepository.countEvents(user.getId(), now, false);
+			assertEquals(1, events.getAllCount());
+			assertEquals(1, events.getUpcomingCount());
+			assertEquals(0, events.getPastCount());
+			assertEquals(1, stats.getPrepareStatementCount());
+
+			stats.clear();
+			var archivedEvents = eventRepository.countEvents(user.getId(), now, true);
+			assertEquals(1, archivedEvents.getAllCount());
+			assertEquals(0, archivedEvents.getUpcomingCount());
+			assertEquals(1, archivedEvents.getPastCount());
+			assertEquals(1, stats.getPrepareStatementCount());
+		} finally {
+			stats.setStatisticsEnabled(wasEnabled);
+		}
+	}
+
+	@Test
 	void searchesFiltersAndRestoresArchivedEvents() throws Exception {
 		User user = createUser();
 		String auth = "Bearer " + accessToken(login(user));

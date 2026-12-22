@@ -5,6 +5,27 @@ import { EventApiService, EventListResponse } from '../app/events/event-api.serv
 import { EventListPage } from '../app/events/event-list/event-list';
 
 describe('EventListPage', () => {
+  it('keeps archived search when changing the event status filter', async () => {
+    const response: EventListResponse = {
+      events: [], total: 0, allCount: 0, upcomingCount: 0, pastCount: 0, page: 0, size: 10,
+    };
+    const listEvents = vi.fn(() => of(response));
+    await TestBed.configureTestingModule({ imports: [EventListPage], providers: [provideRouter([]),
+      { provide: EventApiService, useValue: { listEvents } }] }).compileComponents();
+    const fixture = TestBed.createComponent(EventListPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const search = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = '#archived viva';
+    search.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(listEvents).toHaveBeenCalledWith('#archived viva', 'all', 0, 10, 'upcoming', '', ''));
+    (fixture.nativeElement.querySelectorAll('.status-tabs button')[2] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(listEvents).toHaveBeenCalledWith('#archived viva', 'past', 0, 10, 'upcoming', '', '');
+  });
+
   it('restores an archived event from the row menu', async () => {
     const response: EventListResponse = {
       events: [{ id: 'event-1', name: 'Old viva', startsAt: '2026-12-23T09:00:00Z',
