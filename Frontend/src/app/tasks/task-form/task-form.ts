@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { RouterLink } from '@angular/router';
 import { TaskCreateRequest, TaskPriority, TaskResponse } from '../task-create-request';
 import { TaskApiService } from '../task-api.service';
@@ -11,14 +11,15 @@ import { EventOption } from '../../events/event-option';
 import { catchError, distinctUntilChanged, finalize, of, Subject, switchMap, timer } from 'rxjs';
 
 @Component({
-  selector: 'orbit-create-task',
+  selector: 'orbit-task-form',
   imports: [ReactiveFormsModule, RouterLink],
-  styleUrl: './create-task.css',
-  templateUrl: './create-task.html',
+  styleUrl: './task-form.css',
+  templateUrl: './task-form.html',
 })
-export class CreateTaskPage {
+export class TaskFormPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly taskApi = inject(TaskApiService);
   private readonly eventApi = inject(EventApiService);
   protected readonly saving = signal(false);
@@ -103,6 +104,9 @@ export class CreateTaskPage {
       }),
       takeUntilDestroyed(),
     ).subscribe((events) => this.availableEvents.set(events));
+
+    const taskId = this.route.snapshot.paramMap.get('taskId');
+    if (taskId) this.loadTask(taskId);
   }
 
   protected get links() { return this.form.controls.links; }
@@ -252,12 +256,53 @@ export class CreateTaskPage {
         this.saving.set(false);
         this.createdTask.set(task);
         this.savedSnapshot.set(snapshot);
+        if (!savedTask) void this.router.navigate(['/tasks', task.id]).catch(() => undefined);
       },
       error: (error: unknown) => {
         this.saving.set(false);
         this.saveError.set(this.getSaveError(error));
       },
     });
+  }
+
+  private loadTask(taskId: string): void {
+    this.taskApi.getTask(taskId).subscribe({
+      next: (task) => this.populateTask(task),
+      error: (error: unknown) => this.saveError.set(this.getSaveError(error)),
+    });
+  }
+
+  private populateTask(task: TaskResponse): void {
+    this.form.patchValue({
+      name: task.name,
+      description: task.description ?? '',
+      deadline: task.deadline ? this.toDateTimeLocal(task.deadline) : '',
+      remindBeforeMinutes: task.remindBeforeMinutes,
+      priority: task.priority,
+      completed: task.status === 'COMPLETED',
+    });
+    this.tags.set(task.tags ?? []);
+    this.links.clear();
+    for (const link of task.links ?? []) {
+      this.links.push(this.formBuilder.group({
+        label: this.formBuilder.nonNullable.control(link.label ?? ''),
+        url: this.formBuilder.nonNullable.control(link.url ?? '', Validators.pattern(/^https?:\/\/\S+$/)),
+      }));
+    }
+    if (this.links.length === 0) this.links.push(this.createLinkGroup());
+    this.selectedEvent.set(task.eventId && task.eventName
+      ? { id: task.eventId, name: task.eventName, startsAt: '', endsAt: '' }
+      : null);
+    this.eventDraft.set(task.eventName ?? '');
+    this.createdTask.set(task);
+    this.savedSnapshot.set(this.draftSnapshot());
+  }
+
+  private toDateTimeLocal(value: string): string {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   private getSaveError(error: unknown): string {

@@ -3,6 +3,8 @@ package com.orbit.backend.repository;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -12,6 +14,36 @@ import org.springframework.data.repository.query.Param;
 import com.orbit.backend.entity.Event;
 
 public interface EventRepository extends JpaRepository<Event, UUID> {
+	@Query("SELECT e FROM Event e WHERE e.calendar.owner.id = :ownerId AND e.archivedAt IS NULL "
+			+ "AND ((:status = 'upcoming' AND e.endsAt >= :now) OR (:status = 'past' AND e.endsAt < :now) OR :status = 'all') "
+			+ "AND (:query = '' OR LOWER(e.name) LIKE LOWER(CONCAT('%', :query, '%')) "
+			+ "OR EXISTS (SELECT et.eventId FROM EventTag et, Tag tag WHERE et.eventId = e.id "
+			+ "AND et.tagId = tag.id AND LOWER(tag.name) LIKE LOWER(CONCAT('%', :query, '%'))))")
+	Page<Event> searchActiveByStatus(@Param("ownerId") UUID ownerId, @Param("query") String query,
+			@Param("status") String status, @Param("now") Instant now, Pageable pageable);
+
+	@Query("SELECT e FROM Event e WHERE e.calendar.owner.id = :ownerId AND e.archivedAt IS NULL "
+			+ "AND e.startsAt < :rangeEnd AND e.endsAt >= :rangeStart "
+			+ "AND ((:status = 'upcoming' AND e.endsAt >= :now) OR (:status = 'past' AND e.endsAt < :now) OR :status = 'all') "
+			+ "AND (:query = '' OR LOWER(e.name) LIKE LOWER(CONCAT('%', :query, '%')) "
+			+ "OR EXISTS (SELECT et.eventId FROM EventTag et, Tag tag WHERE et.eventId = e.id "
+			+ "AND et.tagId = tag.id AND LOWER(tag.name) LIKE LOWER(CONCAT('%', :query, '%'))))")
+	Page<Event> searchActiveByRange(@Param("ownerId") UUID ownerId, @Param("query") String query,
+			@Param("status") String status, @Param("now") Instant now,
+			@Param("rangeStart") Instant rangeStart, @Param("rangeEnd") Instant rangeEnd, Pageable pageable);
+
+	long countByCalendar_Owner_IdAndArchivedAtIsNull(UUID ownerId);
+
+	@Query("SELECT COUNT(e) FROM Event e WHERE e.calendar.owner.id = :ownerId AND e.archivedAt IS NULL AND e.endsAt >= :now")
+	long countUpcoming(@Param("ownerId") UUID ownerId, @Param("now") Instant now);
+
+	@Query("SELECT COUNT(e) FROM Event e WHERE e.calendar.owner.id = :ownerId AND e.archivedAt IS NULL AND e.endsAt < :now")
+	long countPast(@Param("ownerId") UUID ownerId, @Param("now") Instant now);
+
+	@Query("SELECT COUNT(e) FROM Event e WHERE e.calendar.owner.id = :ownerId AND e.archivedAt IS NULL "
+			+ "AND e.startsAt < :rangeEnd AND e.endsAt >= :rangeStart")
+	long countOnDate(@Param("ownerId") UUID ownerId, @Param("rangeStart") Instant rangeStart,
+			@Param("rangeEnd") Instant rangeEnd);
 	java.util.Optional<Event> findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(UUID id, UUID ownerId);
 
 	@Query(value = """

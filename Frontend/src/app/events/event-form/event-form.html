@@ -1,8 +1,8 @@
-<section class="event-page" aria-labelledby="create-event-title">
+<section class="event-page" aria-labelledby="event-form-title">
   <header class="event-heading">
     <a class="mobile-cancel" href="/calendar" (click)="$event.preventDefault(); cancel()">‹ <span>Cancel</span></a>
     <div>
-      <h1 id="create-event-title"><span class="desktop-title">{{ createdEvent() ? 'Edit event' : 'Create an event' }}</span><span class="mobile-title">{{ createdEvent() ? 'Edit event' : 'New event' }}</span></h1>
+      <h1 id="event-form-title"><span class="desktop-title">{{ createdEvent() ? 'Edit event' : 'Create an event' }}</span><span class="mobile-title">{{ createdEvent() ? 'Edit event' : 'New event' }}</span></h1>
       <p class="intro"><span class="desktop-intro">Add a commitment to your calendar with the details you need.</span><span class="mobile-intro">Set the time, reminder, and details.</span></p>
     </div>
     <div class="save-status" [class.is-saved]="isSaved()" role="status" aria-live="polite">
@@ -41,17 +41,24 @@
         </label>
       </div>
 
+      <orbit-calendar-selector
+        [startDate]="form.controls.startsAt.value.slice(0, 10)"
+        [endDate]="form.controls.endsAt.value.slice(0, 10)"
+        ariaLabel="Event date range"
+        (rangeSelected)="onDateRangeSelected($event)" />
       <div class="two-column-fields">
+        @if (!form.controls.allDay.value) {
         <div class="field-group">
-          <label class="field-label" for="event-starts-at">Starts</label>
-          <input id="event-starts-at" class="text-field" [type]="form.controls.allDay.value ? 'date' : 'datetime-local'" formControlName="startsAt" />
-          @if (form.controls.startsAt.touched && form.controls.startsAt.hasError('required')) { <p class="field-error">{{ form.controls.allDay.value ? 'Choose a start date.' : 'Choose a start date and time.' }}</p> }
-        </div>
+          <label class="field-label" for="event-start-time">Starts {{ form.controls.startsAt.value.slice(0, 10) || '—' }}</label>
+            <input id="event-start-time" class="text-field" type="time" [value]="timeValue('startsAt')" (change)="setTime('startsAt', $event)" />
+          </div>
+        }
+        @if (!form.controls.allDay.value) {
         <div class="field-group">
-          <label class="field-label" for="event-ends-at">Ends</label>
-          <input id="event-ends-at" class="text-field" [type]="form.controls.allDay.value ? 'date' : 'datetime-local'" formControlName="endsAt" />
-          @if (form.controls.endsAt.touched && form.controls.endsAt.hasError('required')) { <p class="field-error">{{ form.controls.allDay.value ? 'Choose an end date.' : 'Choose an end date and time.' }}</p> }
-        </div>
+          <label class="field-label" for="event-end-time">Ends {{ form.controls.endsAt.value.slice(0, 10) || '—' }}</label>
+            <input id="event-end-time" class="text-field" type="time" [value]="timeValue('endsAt')" (change)="setTime('endsAt', $event)" />
+          </div>
+        }
       </div>
       @if (rangeError()) { <p class="field-error" role="alert">{{ rangeError() }}</p> }
 

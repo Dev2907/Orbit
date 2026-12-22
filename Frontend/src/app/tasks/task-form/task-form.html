@@ -1,8 +1,8 @@
-<section class="task-page" aria-labelledby="create-task-title">
+<section class="task-page" aria-labelledby="task-form-title">
   <header class="task-page-heading">
     <a class="mobile-cancel" href="/" (click)="$event.preventDefault(); cancel()">‹ <span>Cancel</span></a>
     <div>
-      <h1 id="create-task-title"><span class="desktop-title">{{ createdTask() ? 'Edit task' : 'Create a task' }}</span><span class="mobile-title">{{ createdTask() ? 'Edit task' : 'New task' }}</span></h1>
+      <h1 id="task-form-title"><span class="desktop-title">{{ createdTask() ? 'Edit task' : 'Create a task' }}</span><span class="mobile-title">{{ createdTask() ? 'Edit task' : 'New task' }}</span></h1>
       <p class="intro"><span class="desktop-intro">Capture the next action with its deadline, links, and reminder.</span><span class="mobile-intro">Add a deadline, reminders, and helpful links.</span></p>
     </div>
     <div class="save-status" [class.is-saved]="isSaved()" role="status" aria-live="polite">

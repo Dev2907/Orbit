@@ -1,12 +1,9 @@
 import { Component, computed, HostListener, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../auth/auth-state.service';
-
-function isCreateRoute(url: string): boolean {
-  return /^\/(tasks|events)\/new\/?$/.test(url.split(/[?#]/)[0]);
-}
+import { EventApiService } from '../../events/event-api.service';
+import { catchError, filter, of, startWith, switchMap } from 'rxjs';
 
 @Component({
   imports: [RouterLink, RouterLinkActive],
@@ -15,18 +12,24 @@ function isCreateRoute(url: string): boolean {
   styleUrl: './sidebar.css',
 })
 export class Sidebar {
-  private readonly router = inject(Router);
   private readonly authState = inject(AuthStateService);
+  private readonly eventApi = inject(EventApiService);
+  private readonly router = inject(Router);
   protected readonly mobileMenuOpen = signal(false);
   protected readonly user = this.authState.user;
   protected readonly userInitials = computed(() => this.user()?.username.slice(0, 2).toUpperCase() ?? '??');
-  protected readonly tasksRouteActive = toSignal(
+  protected readonly taskCount = signal<number | null>(null);
+  protected readonly eventCount = signal<number | null>(null);
+
+  constructor() {
     this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => isCreateRoute(event.urlAfterRedirects)),
-    ),
-    { initialValue: isCreateRoute(this.router.url) },
-  );
+      filter(event => event instanceof NavigationEnd), startWith(null),
+      switchMap(() => this.eventApi.getSidebarCounts().pipe(catchError(() => of(null)))), takeUntilDestroyed(),
+    ).subscribe(counts => {
+      this.taskCount.set(counts?.taskCount ?? null);
+      this.eventCount.set(counts?.eventCount ?? null);
+    });
+  }
 
   protected toggleMobileMenu(): void {
     this.mobileMenuOpen.update((open) => !open);

@@ -8,6 +8,7 @@ public record TaskResponse(
 		UUID id,
 		UUID calendarId,
 		UUID eventId,
+		String eventName,
 		String name,
 		String description,
 		Instant deadline,

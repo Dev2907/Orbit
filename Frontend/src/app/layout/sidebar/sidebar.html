@@ -65,16 +65,33 @@
         </svg>
         <span>Agenda</span>
       </a>
-      <div
-        class="nav-item tasks-indicator"
-        [class.nav-item-active]="tasksRouteActive()"
-        [attr.aria-current]="tasksRouteActive() ? 'page' : null"
+      <a
+        class="nav-item"
+        routerLink="/events"
+        routerLinkActive="nav-item-active"
+        ariaCurrentWhenActive="page"
+        (click)="closeMobileMenu()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="5" width="16" height="15" rx="2" />
+          <path d="M8 3v4M16 3v4M4 9h16" />
+        </svg>
+        <span>Events</span>
+        @if (eventCount() !== null) { <span class="nav-count">{{ eventCount() }}</span> }
+      </a>
+      <a
+        class="nav-item"
+        routerLink="/tasks"
+        routerLinkActive="nav-item-active"
+        ariaCurrentWhenActive="page"
+        (click)="closeMobileMenu()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m5 12.5 4.25 4.25L19 7" />
         </svg>
         <span>Tasks</span>
-      </div>
+        @if (taskCount() !== null) { <span class="nav-count">{{ taskCount() }}</span> }
+      </a>
     </nav>
   </div>
 

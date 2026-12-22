@@ -8,7 +8,7 @@
 .save-status.is-saved .cloud-check { opacity: 1; }
 .item-switch button.selected { border-color: #53cdb7; background: #172232; color: #70d6c4; }
 .event-layout { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(290px, 1fr); align-items: start; gap: 20px; }
-.event-form { overflow: hidden; border: 1px solid #28364a; border-radius: 13px; background: #131a26; }
+.event-form { border: 1px solid #28364a; border-radius: 13px; background: #131a26; }
 .form-main { display: grid; gap: 16px; padding: 22px 23px 20px; }
 .event-type-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .event-type-row .field-label { margin: 0; }

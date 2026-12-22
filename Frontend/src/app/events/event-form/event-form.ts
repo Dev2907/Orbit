@@ -2,9 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EventApiService } from '../event-api.service';
 import { EventCreateRequest, EventResponse } from '../event-contracts';
+import { CalendarDateRange, CalendarSelectorComponent } from '../../shared/calendar-selector/calendar-selector';
 
 interface PrepTaskDraft {
   id?: string;
@@ -18,14 +19,15 @@ type EventLinkGroup = FormGroup<{
 }>;
 
 @Component({
-  selector: 'orbit-create-event',
-  imports: [ReactiveFormsModule, RouterLink],
-  styleUrl: './create-event.css',
-  templateUrl: './create-event.html',
+  selector: 'orbit-event-form',
+  imports: [ReactiveFormsModule, RouterLink, CalendarSelectorComponent],
+  styleUrl: './event-form.css',
+  templateUrl: './event-form.html',
 })
-export class CreateEventPage {
+export class EventFormPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly eventApi = inject(EventApiService);
   private lastTimedValues = { startsAt: '09:00', endsAt: '10:00' };
   protected readonly saving = signal(false);
@@ -63,7 +65,29 @@ export class CreateEventPage {
   });
   protected readonly isSaved = computed(() => this.savedSnapshot() !== null && !this.isDirty());
 
+  constructor() {
+    const eventId = this.route.snapshot.paramMap.get('eventId');
+    if (eventId) this.loadEvent(eventId);
+  }
+
   protected get links(): FormArray<EventLinkGroup> { return this.form.controls.links; }
+  protected onDateRangeSelected(range: CalendarDateRange): void {
+    const { startsAt, endsAt, allDay } = this.form.controls;
+    const withTime = (date: string, current: string, fallback: string) =>
+      allDay.value ? date : `${date}T${current.slice(11, 16) || fallback}`;
+    startsAt.setValue(withTime(range.start, startsAt.value, this.lastTimedValues.startsAt));
+    endsAt.setValue(withTime(range.end, endsAt.value, this.lastTimedValues.endsAt));
+    this.rangeError.set('');
+  }
+  protected setTime(key: 'startsAt' | 'endsAt', event: Event): void {
+    const time = (event.target as HTMLInputElement).value;
+    this.lastTimedValues[key] = time;
+    const control = this.form.controls[key];
+    if (control.value) control.setValue(`${control.value.slice(0, 10)}T${time}`);
+  }
+  protected timeValue(key: 'startsAt' | 'endsAt'): string {
+    return this.form.controls[key].value.slice(11, 16) || this.lastTimedValues[key];
+  }
   protected get canAddLink(): boolean { return this.links.length < 3; }
   protected get openPrepTaskCount(): number { return this.prepTasks().filter((task) => !task.completed).length; }
   protected get previewDate(): string {
@@ -232,6 +256,7 @@ export class CreateEventPage {
           JSON.parse(draftSnapshot) as { form: unknown; tags: string[]; prepTasks: PrepTaskDraft[] },
           savedPrepTasks,
         ));
+        if (!savedEvent) void this.router.navigate(['/events', event.id]).catch(() => undefined);
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -243,6 +268,50 @@ export class CreateEventPage {
         this.saveError.set(this.getSaveError(error));
       },
     });
+  }
+
+  private loadEvent(eventId: string): void {
+    this.eventApi.getEvent(eventId).subscribe({
+      next: (event) => this.populateEvent(event),
+      error: (error: unknown) => this.saveError.set(this.getSaveError(error)),
+    });
+  }
+
+  private populateEvent(event: EventResponse): void {
+    const startsAt = this.toDateTimeLocal(event.startsAt);
+    const endsAt = this.toDateTimeLocal(event.endsAt);
+    const allDay = startsAt.endsWith('T00:00') && endsAt.endsWith('T23:59');
+    this.form.patchValue({
+      name: event.name,
+      details: event.details ?? '',
+      startsAt: allDay ? startsAt.slice(0, 10) : startsAt,
+      endsAt: allDay ? endsAt.slice(0, 10) : endsAt,
+      allDay,
+      remindBeforeMinutes: event.remindBeforeMinutes,
+    });
+    this.tags.set(event.tags ?? []);
+    this.prepTasks.set((event.prepTasks ?? []).map((task) => ({
+      id: task.id,
+      name: task.name,
+      completed: task.completed,
+    })));
+    this.links.clear();
+    for (const link of event.links ?? []) {
+      this.links.push(this.formBuilder.group({
+        label: this.formBuilder.nonNullable.control(link.label ?? ''),
+        url: this.formBuilder.nonNullable.control(link.url ?? '', Validators.pattern(/^https?:\/\/\S+$/)),
+      }));
+    }
+    if (this.links.length === 0) this.links.push(this.createLinkGroup());
+    this.createdEvent.set(event);
+    this.savedSnapshot.set(this.draftSnapshot());
+  }
+
+  private toDateTimeLocal(value: string): string {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   private getSaveError(error: unknown): string {

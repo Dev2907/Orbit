@@ -44,11 +44,11 @@ describe('App', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.querySelector('orbit-create-task')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('orbit-task-form')).toBeTruthy();
         expect(fixture.nativeElement.querySelector('orbit-calendar-page')).toBeNull();
 
         const tasksIndicator = fixture.nativeElement.querySelector(
-            '.tasks-indicator',
+            'a[href="/tasks"]',
         ) as HTMLElement;
         expect(tasksIndicator.tagName).not.toBe('BUTTON');
         expect(tasksIndicator.getAttribute('aria-current')).toBe('page');
@@ -59,7 +59,7 @@ describe('App', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.querySelector('orbit-create-task')).toBeNull();
+        expect(fixture.nativeElement.querySelector('orbit-task-form')).toBeNull();
         expect(
             fixture.nativeElement.querySelector('orbit-calendar-page h1')?.textContent,
         ).toContain('Calendar');
@@ -81,12 +81,12 @@ describe('App', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.querySelector('orbit-create-task')).toBeNull();
+        expect(fixture.nativeElement.querySelector('orbit-task-form')).toBeNull();
         expect(
             fixture.nativeElement.querySelector('orbit-calendar-page h1')?.textContent,
         ).toContain('Calendar');
         expect(
-            fixture.nativeElement.querySelector('.tasks-indicator')?.getAttribute('aria-current'),
-        ).toBeNull();
+            fixture.nativeElement.querySelector('a[href="/tasks"]')?.getAttribute('aria-current'),
+        ).toBeFalsy();
     });
 });

@@ -27,6 +27,7 @@ export interface TaskResponse {
   id: string;
   calendarId: string;
   eventId: string | null;
+  eventName?: string | null;
   name: string;
   description: string;
   deadline: string | null;

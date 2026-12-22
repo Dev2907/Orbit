@@ -2,11 +2,15 @@ package com.orbit.backend.tasks;
 
 import com.orbit.backend.entity.CalendarMembership;
 import com.orbit.backend.entity.Event;
+import com.orbit.backend.entity.EventTag;
 import com.orbit.backend.entity.OrbitCalendar;
 import com.orbit.backend.entity.Task;
+import com.orbit.backend.entity.TaskTag;
+import com.orbit.backend.entity.Tag;
 import com.orbit.backend.entity.User;
 import com.orbit.backend.repository.CalendarMembershipRepository;
 import com.orbit.backend.repository.EventRepository;
+import com.orbit.backend.repository.EventTagRepository;
 import com.orbit.backend.repository.OrbitCalendarRepository;
 import com.orbit.backend.repository.TagRepository;
 import com.orbit.backend.repository.TaskLinkRepository;
@@ -17,6 +21,8 @@ import com.orbit.backend.service.EventArchiveService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import jakarta.persistence.EntityManager;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,6 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -64,6 +72,9 @@ class TaskControllerIntegrationTests {
 	private EventRepository eventRepository;
 
 	@Autowired
+	private EventTagRepository eventTagRepository;
+
+	@Autowired
 	private EventArchiveService eventArchiveService;
 
 	@Autowired
@@ -75,6 +86,83 @@ class TaskControllerIntegrationTests {
 	@Autowired
 	private TagRepository tagRepository;
 
+	@Autowired
+	private EntityManager entityManager;
+
+	@Test
+	void readsAndUpdatesTasksAndEventsWithOwnershipChecks() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		User other = createUser();
+		String otherToken = accessToken(login(other));
+		String auth = "Bearer " + token;
+		MvcResult taskResult = mockMvc.perform(post("/api/tasks").header("Authorization", auth)
+				.contentType(MediaType.APPLICATION_JSON).content(validTaskRequest()))
+				.andExpect(status().isCreated()).andReturn();
+		UUID taskId = responseId(taskResult);
+		mockMvc.perform(get("/api/tasks/{id}", taskId).header("Authorization", auth))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Review linear algebra"));
+		mockMvc.perform(put("/api/tasks/{id}", taskId).header("Authorization", auth)
+				.contentType(MediaType.APPLICATION_JSON).content(validTaskRequest().replace("Review linear algebra", "Updated task")))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated task"));
+		mockMvc.perform(get("/api/tasks/{id}", taskId).header("Authorization", "Bearer " + otherToken))
+				.andExpect(status().isNotFound());
+		String eventRequest = """
+				{"name":"Viva","startsAt":"2030-01-15T06:00:00Z","endsAt":"2030-01-15T07:00:00Z",
+				 "tags":["Exam"],"links":[],"prepTasks":[]}
+				""";
+		MvcResult eventResult = mockMvc.perform(post("/api/events").header("Authorization", auth)
+				.contentType(MediaType.APPLICATION_JSON).content(eventRequest))
+				.andExpect(status().isCreated()).andReturn();
+		UUID eventId = responseId(eventResult);
+		mockMvc.perform(get("/api/events/{id}", eventId).header("Authorization", auth))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.tags[0]").value("Exam"));
+		mockMvc.perform(put("/api/events/{id}", eventId).header("Authorization", auth)
+				.contentType(MediaType.APPLICATION_JSON).content(eventRequest.replace("Viva", "Updated viva")))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated viva"));
+		mockMvc.perform(get("/api/events/{id}", eventId).header("Authorization", "Bearer " + otherToken))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("EVENT_UNAVAILABLE"));
+		mockMvc.perform(put("/api/events/{id}", eventId).header("Authorization", "Bearer " + otherToken)
+				.contentType(MediaType.APPLICATION_JSON).content(eventRequest)).andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/events").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+				.content(eventRequest.replace("07:00", "05:00"))).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void listQueriesDoNotGrowPerReturnedRow() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant start = Instant.now().plus(Duration.ofDays(2));
+		for (int i = 0; i < 6; i++) {
+			Event event = eventRepository.saveAndFlush(new Event(calendar, user, "Event " + i, null,
+					start.plusSeconds(i * 7200L), start.plusSeconds(i * 7200L + 3600), null));
+			taskRepository.save(new Task(calendar, user, event.getId(), "Task " + i, null, null, null, 2, false));
+		}
+		entityManager.flush();
+		var stats = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+		boolean wasEnabled = stats.isStatisticsEnabled();
+		stats.setStatisticsEnabled(true);
+		try {
+			for (String endpoint : new String[]{"/api/tasks", "/api/events"}) {
+				long small = listStatementCount(stats, endpoint, token, 1);
+				long large = listStatementCount(stats, endpoint, token, 5);
+				assertTrue(large <= small + 1, endpoint + " queries grew from " + small + " to " + large);
+			}
+		} finally {
+			stats.setStatisticsEnabled(wasEnabled);
+		}
+	}
+
+	private long listStatementCount(org.hibernate.stat.Statistics stats, String endpoint, String token, int size) throws Exception {
+		entityManager.clear();
+		stats.clear();
+		mockMvc.perform(get(endpoint).header("Authorization", "Bearer " + token)
+				.param("size", Integer.toString(size))).andExpect(status().isOk())
+				.andExpect(jsonPath("$." + (endpoint.equals("/api/tasks") ? "tasks" : "events") + ".length()").value(size));
+		return stats.getPrepareStatementCount();
+	}
+
 	@Test
 	void taskCreationRequiresAuthentication() throws Exception {
 		mockMvc.perform(post("/api/tasks")
@@ -84,6 +172,120 @@ class TaskControllerIntegrationTests {
 		mockMvc.perform(get("/api/tasks/tags")).andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/events/selectable").param("query", "V"))
 				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/tasks")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/events")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/events/sidebar-counts")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void searchesEventTagsAndFiltersByDateWithoutExposingOtherCalendars() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant start = Instant.parse("2030-01-15T06:00:00Z");
+		Event event = eventRepository.saveAndFlush(new Event(calendar, user, "Database viva", null,
+				start, start.plusSeconds(3600), null));
+		Tag tag = tagRepository.saveAndFlush(new Tag(calendar, "Revision"));
+		eventTagRepository.saveAndFlush(new EventTag(event.getId(), tag.getId(), calendar.getId()));
+		User other = createUser();
+		OrbitCalendar otherCalendar = createCalendar(other);
+		Event privateEvent = eventRepository.saveAndFlush(new Event(otherCalendar, other, "Private viva", null,
+				start, start.plusSeconds(3600), null));
+		Tag privateTag = tagRepository.saveAndFlush(new Tag(otherCalendar, "Revision"));
+		eventTagRepository.saveAndFlush(new EventTag(privateEvent.getId(), privateTag.getId(), otherCalendar.getId()));
+		mockMvc.perform(get("/api/events").header("Authorization", "Bearer " + token)
+				.param("query", "revision").param("dateFrom", "2030-01-15").param("dateTo", "2030-01-15"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.events[0].id").value(event.getId().toString()))
+				.andExpect(jsonPath("$.events[0].tags[0]").value("Revision"));
+		mockMvc.perform(get("/api/events").header("Authorization", "Bearer " + token)
+				.param("dateFrom", "2030-01-16").param("dateTo", "2030-01-15"))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(get("/api/events").header("Authorization", "Bearer " + token)
+				.param("dateFrom", "invalid"))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void listsEventsAndCountsOpenTasksAndUpcomingOrCurrentEvents() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant now = Instant.now();
+		eventRepository.save(new Event(calendar, user, "Viva", null,
+				now.plus(Duration.ofDays(1)), now.plus(Duration.ofDays(1)).plusSeconds(3600), null));
+		eventRepository.save(new Event(calendar, user, "Ongoing", null, now.minusSeconds(3600), now.plusSeconds(3600), null));
+		eventRepository.save(new Event(calendar, user, "Past", null, now.minusSeconds(7200), now.minusSeconds(3600), null));
+		taskRepository.save(new Task(calendar, user, null, "Open", null, now.plus(Duration.ofDays(5)), null, 2, false));
+		taskRepository.save(new Task(calendar, user, null, "Done", null, null, null, 2, true));
+		mockMvc.perform(get("/api/events").header("Authorization", "Bearer " + token).param("status", "upcoming").param("size", "1"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+				.andExpect(jsonPath("$.events.length()").value(1)).andExpect(jsonPath("$.pastCount").value(1));
+		mockMvc.perform(get("/api/events/sidebar-counts").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.taskCount").value(1))
+				.andExpect(jsonPath("$.eventCount").value(2));
+		mockMvc.perform(get("/api/events").param("size", "100").header("Authorization", "Bearer " + token))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void listsOnlyRequestedPageAndSearchesAcrossAllTasks() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant eventStart = Instant.now().plus(Duration.ofDays(1));
+		Event event = eventRepository.saveAndFlush(new Event(calendar, user, "Project planning", null,
+				eventStart, eventStart.plus(Duration.ofHours(1)), null));
+		Task eventTask = taskRepository.save(new Task(calendar, user, event.getId(), "Read chapter 0", null,
+				 null, null, 2, false));
+		for (int index = 1; index < 12; index++) {
+			taskRepository.save(new Task(calendar, user, null, "Read chapter " + index, null,
+				 null, null, 2, index == 11));
+		}
+		Tag tag = tagRepository.save(new Tag(calendar, "backend"));
+		taskTagRepository.save(new TaskTag(eventTask.getId(), tag.getId(), calendar.getId()));
+		User other = createUser();
+		OrbitCalendar otherCalendar = createCalendar(other);
+		taskRepository.save(new Task(otherCalendar, other, null, "Read private chapter", null,
+				null, null, 2, false));
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("page", "1").param("size", "10"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.tasks.length()").value(2))
+			.andExpect(jsonPath("$.total").value(12))
+			.andExpect(jsonPath("$.openCount").value(11))
+			.andExpect(jsonPath("$.completedCount").value(1));
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("query", "chapter 11").param("status", "completed"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.tasks.length()").value(1))
+			.andExpect(jsonPath("$.total").value(1));
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("query", "Project planning"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.tasks[0].eventName").value("Project planning"));
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("query", "backend"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.tasks[0].name").value("Read chapter 0"));
+		Task selected = eventTask;
+		mockMvc.perform(patch("/api/tasks/{taskId}/completion", selected.getId())
+				.header("Authorization", "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"completed\":true}"))
+			.andExpect(status().isNoContent());
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("status", "completed"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.total").value(2));
+		mockMvc.perform(patch("/api/tasks/{taskId}/completion", selected.getId())
+				.header("Authorization", "Bearer " + accessToken(login(other)))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"completed\":false}"))
+			.andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + token)
+				.param("size", "100"))
+			.andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -134,14 +336,14 @@ class TaskControllerIntegrationTests {
 		Event event = eventRepository.saveAndFlush(new Event(
 				calendar, user, "Database viva", null, startsAt, startsAt.plus(Duration.ofHours(1)), null));
 
-		mockMvc.perform(post("/api/tasks")
+		MvcResult result = mockMvc.perform(post("/api/tasks")
 					.header("Authorization", "Bearer " + token)
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(taskRequestWithEvent(event.getId())))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.eventId").value(event.getId().toString()));
+				.andExpect(jsonPath("$.eventId").value(event.getId().toString())).andReturn();
 
-		Task savedTask = taskRepository.findAll().getFirst();
+		Task savedTask = taskRepository.findById(responseId(result)).orElseThrow();
 		assertEquals(event.getId(), savedTask.getEventId());
 	}
 
@@ -259,6 +461,12 @@ class TaskControllerIntegrationTests {
 				"task-" + suffix + "@example.com",
 				"Task_" + suffix,
 				passwordEncoder.encode(PASSWORD)));
+	}
+
+	private UUID responseId(MvcResult result) throws Exception {
+		String id = result.getResponse().getContentAsString()
+				.replaceFirst(".*?\\\"id\\\":\\\"([^\\\"]+)\\\".*", "$1");
+		return UUID.fromString(id);
 	}
 
 	private OrbitCalendar createCalendar(User user) {

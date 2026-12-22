@@ -27,14 +27,34 @@ export const routes: Routes = [
                 loadComponent: () => import('./agenda/agenda-page').then((m) => m.AgendaPage),
             },
             {
+                path: 'tasks',
+                pathMatch: 'full',
+                loadComponent: () => import('./tasks/task-list/task-list').then((m) => m.TaskListPage),
+            },
+            {
                 path: 'tasks/new',
                 loadComponent: () =>
-                    import('./tasks/create-task/create-task').then((m) => m.CreateTaskPage),
+                    import('./tasks/task-form/task-form').then((m) => m.TaskFormPage),
+            },
+            {
+                path: 'tasks/:taskId',
+                loadComponent: () =>
+                    import('./tasks/task-form/task-form').then((m) => m.TaskFormPage),
             },
             {
                 path: 'events/new',
                 loadComponent: () =>
-                    import('./events/create-event/create-event').then((m) => m.CreateEventPage),
+                    import('./events/event-form/event-form').then((m) => m.EventFormPage),
+            },
+            {
+                path: 'events',
+                pathMatch: 'full',
+                loadComponent: () => import('./events/event-list/event-list').then((m) => m.EventListPage),
+            },
+            {
+                path: 'events/:eventId',
+                loadComponent: () =>
+                    import('./events/event-form/event-form').then((m) => m.EventFormPage),
             },
             { path: '**', redirectTo: 'calendar' },
         ],
