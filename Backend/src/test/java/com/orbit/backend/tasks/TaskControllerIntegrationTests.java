@@ -91,6 +91,28 @@ class TaskControllerIntegrationTests {
 	}
 
 	@Test
+	void listsEventsAndCountsOpenTasksAndUpcomingOrCurrentEvents() throws Exception {
+		User user = createUser();
+		String token = accessToken(login(user));
+		OrbitCalendar calendar = createCalendar(user);
+		Instant now = Instant.now();
+		eventRepository.save(new Event(calendar, user, "Viva", null,
+				now.plus(Duration.ofDays(1)), now.plus(Duration.ofDays(1)).plusSeconds(3600), null));
+		eventRepository.save(new Event(calendar, user, "Ongoing", null, now.minusSeconds(3600), now.plusSeconds(3600), null));
+		eventRepository.save(new Event(calendar, user, "Past", null, now.minusSeconds(7200), now.minusSeconds(3600), null));
+		taskRepository.save(new Task(calendar, user, null, "Open", null, now.plus(Duration.ofDays(5)), null, 2, false));
+		taskRepository.save(new Task(calendar, user, null, "Done", null, null, null, 2, true));
+		mockMvc.perform(get("/api/events").header("Authorization", "Bearer " + token).param("status", "upcoming").param("size", "1"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+				.andExpect(jsonPath("$.events.length()").value(1)).andExpect(jsonPath("$.pastCount").value(1));
+		mockMvc.perform(get("/api/events/sidebar-counts").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.taskCount").value(1))
+				.andExpect(jsonPath("$.eventCount").value(2));
+		mockMvc.perform(get("/api/events").param("size", "100").header("Authorization", "Bearer " + token))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void listsOnlyRequestedPageAndSearchesAcrossAllTasks() throws Exception {
 		User user = createUser();
 		String token = accessToken(login(user));

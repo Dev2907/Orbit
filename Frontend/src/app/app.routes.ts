@@ -47,6 +47,11 @@ export const routes: Routes = [
                     import('./events/event-form/event-form').then((m) => m.EventFormPage),
             },
             {
+                path: 'events',
+                pathMatch: 'full',
+                loadComponent: () => import('./events/event-list/event-list').then((m) => m.EventListPage),
+            },
+            {
                 path: 'events/:eventId',
                 loadComponent: () =>
                     import('./events/event-form/event-form').then((m) => m.EventFormPage),

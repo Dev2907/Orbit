@@ -35,6 +35,11 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
 
     long countByCalendar_Owner_IdAndArchivedAtIsNull(UUID ownerId);
     long countByCalendar_Owner_IdAndArchivedAtIsNullAndStatus(UUID ownerId, String status);
+
+    @Query("SELECT COUNT(t) FROM Task t WHERE t.calendar.owner.id = :ownerId AND t.archivedAt IS NULL "
+            + "AND t.status = 'OPEN' AND (t.deadline IS NULL OR (t.deadline >= :rangeStart AND t.deadline < :rangeEnd))")
+    long countOpenTodayOrUndated(@Param("ownerId") UUID ownerId, @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd);
 	java.util.Optional<Task> findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(UUID id, UUID ownerId);
 	java.util.Optional<Task> findByIdAndEventIdAndCreatedBy_IdAndArchivedAtIsNull(UUID id, UUID eventId, UUID userId);
 	List<Task> findAllByEventIdAndCreatedBy_IdAndArchivedAtIsNullOrderByCreatedAtAsc(UUID eventId, UUID userId);

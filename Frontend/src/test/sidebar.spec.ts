@@ -5,6 +5,7 @@ import { Sidebar } from '../app/layout/sidebar/sidebar';
 import { routes } from '../app/app.routes';
 import { AuthStateService } from '../app/auth/auth-state.service';
 import { of } from 'rxjs';
+import { EventApiService } from '../app/events/event-api.service';
 
 describe('Sidebar', () => {
     beforeEach(async () => {
@@ -12,6 +13,7 @@ describe('Sidebar', () => {
             imports: [Sidebar],
             providers: [
                 provideRouter(routes),
+                { provide: EventApiService, useValue: { getSidebarCounts: () => of({ taskCount: 7, eventCount: 3 }) } },
                 {
                     provide: AuthStateService,
                     useValue: {
@@ -21,6 +23,13 @@ describe('Sidebar', () => {
                 },
             ],
         }).compileComponents();
+    });
+
+    it('shows task and event counts with navigation links', () => {
+        const fixture = TestBed.createComponent(Sidebar);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('a[href="/tasks"] .nav-count').textContent.trim()).toBe('7');
+        expect(fixture.nativeElement.querySelector('a[href="/events"] .nav-count').textContent.trim()).toBe('3');
     });
 
     it('uses route links for Calendar and Agenda', async () => {

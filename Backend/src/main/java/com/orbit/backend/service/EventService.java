@@ -3,6 +3,7 @@ package com.orbit.backend.service;
 import com.orbit.backend.dto.EventOptionResponse;
 import com.orbit.backend.dto.EventCreateRequest;
 import com.orbit.backend.dto.EventResponse;
+import com.orbit.backend.dto.EventListResponse;
 import com.orbit.backend.entity.CalendarMembership;
 import com.orbit.backend.entity.Event;
 import com.orbit.backend.entity.EventLink;
@@ -23,8 +24,18 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.UUID;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 
 @Service
 public class EventService {
@@ -36,6 +47,7 @@ public class EventService {
 	private final EventTagRepository eventTagRepository;
 	private final TagRepository tagRepository;
 	private final TaskRepository taskRepository;
+	private final ZoneId applicationZone;
 
 	public EventService(
 			OrbitCalendarRepository calendarRepository,
@@ -44,7 +56,8 @@ public class EventService {
 			EventLinkRepository eventLinkRepository,
 			EventTagRepository eventTagRepository,
 			TagRepository tagRepository,
-			TaskRepository taskRepository) {
+			TaskRepository taskRepository,
+			@Value("${orbit.calendar.time-zone:Asia/Kolkata}") String configuredTimeZone) {
 		this.calendarRepository = calendarRepository;
 		this.membershipRepository = membershipRepository;
 		this.eventRepository = eventRepository;
@@ -52,6 +65,7 @@ public class EventService {
 		this.eventTagRepository = eventTagRepository;
 		this.tagRepository = tagRepository;
 		this.taskRepository = taskRepository;
+		this.applicationZone = ZoneId.of(configuredTimeZone);
 	}
 
 	@Transactional
@@ -182,6 +196,42 @@ public class EventService {
 	}
 
 	@Transactional(readOnly = true)
+	public EventListResponse list(User user, String query, String status, int page, int size, String sort,
+			LocalDate rangeFrom, LocalDate rangeTo) {
+		String selectedStatus = status.toLowerCase(Locale.ROOT);
+		String normalizedQuery = query == null ? "" : query.trim();
+		Instant now = Instant.now();
+		Instant rangeStart = rangeFrom == null ? null : rangeFrom.atStartOfDay(applicationZone).toInstant();
+		Instant rangeEnd = rangeTo == null ? null : rangeTo.plusDays(1).atStartOfDay(applicationZone).toInstant();
+		Sort ordering = "recent".equalsIgnoreCase(sort)
+				? Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+				: Sort.by(Sort.Order.asc("startsAt"), Sort.Order.desc("createdAt"));
+		PageRequest pageRequest = PageRequest.of(page, size, ordering);
+		if (calendarRepository.findFirstByOwner_IdOrderByCreatedAtAsc(user.getId()).isEmpty()) {
+			return new EventListResponse(List.of(), 0, 0, 0, 0, page, size);
+		}
+		Page<Event> result = rangeStart == null
+				? eventRepository.searchActiveByStatus(user.getId(), normalizedQuery, selectedStatus, now, pageRequest)
+				: eventRepository.searchActiveByRange(user.getId(), normalizedQuery, selectedStatus, now,
+						rangeStart, rangeEnd, pageRequest);
+		List<UUID> ids = result.getContent().stream().map(Event::getId).toList();
+		Map<UUID, List<String>> tags = new HashMap<>();
+		if (!ids.isEmpty()) {
+			for (Object[] row : eventTagRepository.findTagNamesByEventIds(ids)) {
+				tags.computeIfAbsent((UUID) row[0], ignored -> new ArrayList<>()).add((String) row[1]);
+			}
+		}
+		List<EventListResponse.EventItem> items = result.getContent().stream()
+				.map(event -> new EventListResponse.EventItem(event.getId(), event.getName(), event.getStartsAt(),
+						event.getEndsAt(), tags.getOrDefault(event.getId(), List.of())))
+				.toList();
+		long all = eventRepository.countByCalendar_Owner_IdAndArchivedAtIsNull(user.getId());
+		long upcoming = eventRepository.countUpcoming(user.getId(), now);
+		long past = eventRepository.countPast(user.getId(), now);
+		return new EventListResponse(items, result.getTotalElements(), all, upcoming, past, page, size);
+	}
+
+	@Transactional(readOnly = true)
 	public EventResponse get(java.util.UUID eventId, User user) {
 		Event event = eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(eventId, user.getId())
 				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
@@ -221,7 +271,7 @@ public class EventService {
 	}
 
 	private OrbitCalendar createPersonalCalendar(User user) {
-		OrbitCalendar calendar = calendarRepository.save(new OrbitCalendar(user, "Personal", "Asia/Kolkata"));
+		OrbitCalendar calendar = calendarRepository.save(new OrbitCalendar(user, "Personal", applicationZone.getId()));
 		membershipRepository.save(new CalendarMembership(calendar.getId(), user.getId(), "OWNER"));
 		return calendar;
 	}

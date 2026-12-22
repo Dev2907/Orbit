@@ -14,6 +14,10 @@ public interface EventTagRepository extends JpaRepository<EventTag, EventTagId> 
 			+ "WHERE event_tags.event_id = :eventId ORDER BY tags.name ASC", nativeQuery = true)
 	List<String> findTagNamesByEventId(@Param("eventId") UUID eventId);
 
+	@Query(value = "SELECT event_tags.event_id, tags.name FROM tags JOIN event_tags ON event_tags.tag_id = tags.id "
+			+ "WHERE event_tags.event_id IN (:eventIds) ORDER BY tags.name ASC", nativeQuery = true)
+	List<Object[]> findTagNamesByEventIds(@Param("eventIds") List<UUID> eventIds);
+
 	@Modifying(flushAutomatically = true)
 	@Query("DELETE FROM EventTag tag WHERE tag.eventId = :eventId")
 	void deleteAllByEventId(@Param("eventId") UUID eventId);

@@ -34,12 +34,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 
 @Service
 public class TaskService {
 
 	private static final String DEFAULT_CALENDAR_NAME = "Personal";
-	private static final String DEFAULT_TIME_ZONE = "Asia/Kolkata";
+	private final ZoneId applicationZone;
 
 	private final OrbitCalendarRepository calendarRepository;
 	private final CalendarMembershipRepository membershipRepository;
@@ -56,7 +57,8 @@ public class TaskService {
 			TaskLinkRepository taskLinkRepository,
 			TagRepository tagRepository,
 			TaskTagRepository taskTagRepository,
-			EventRepository eventRepository) {
+			EventRepository eventRepository,
+			@Value("${orbit.calendar.time-zone:Asia/Kolkata}") String configuredTimeZone) {
 		this.calendarRepository = calendarRepository;
 		this.membershipRepository = membershipRepository;
 		this.taskRepository = taskRepository;
@@ -64,6 +66,7 @@ public class TaskService {
 		this.tagRepository = tagRepository;
 		this.taskTagRepository = taskTagRepository;
 		this.eventRepository = eventRepository;
+		this.applicationZone = ZoneId.of(configuredTimeZone);
 	}
 
 	@Transactional
@@ -196,9 +199,8 @@ public class TaskService {
                     Sort.Order.desc("createdAt"));
             default -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
         };
-        ZoneId zone = ZoneId.of(DEFAULT_TIME_ZONE);
-        Instant deadlineStart = deadlineFrom == null ? null : deadlineFrom.atStartOfDay(zone).toInstant();
-        Instant deadlineEnd = deadlineTo == null ? null : deadlineTo.plusDays(1).atStartOfDay(zone).toInstant();
+        Instant deadlineStart = deadlineFrom == null ? null : deadlineFrom.atStartOfDay(applicationZone).toInstant();
+        Instant deadlineEnd = deadlineTo == null ? null : deadlineTo.plusDays(1).atStartOfDay(applicationZone).toInstant();
         PageRequest pageRequest = PageRequest.of(page, size, ordering);
         Page<Task> result = deadlineFrom == null
                 ? taskRepository.searchActive(user.getId(), selectedStatus, query.trim(), pageRequest)
@@ -261,7 +263,7 @@ public class TaskService {
 	}
 
 	private OrbitCalendar createPersonalCalendar(User user) {
-		OrbitCalendar calendar = calendarRepository.save(new OrbitCalendar(user, DEFAULT_CALENDAR_NAME, DEFAULT_TIME_ZONE));
+		OrbitCalendar calendar = calendarRepository.save(new OrbitCalendar(user, DEFAULT_CALENDAR_NAME, applicationZone.getId()));
 		membershipRepository.save(new CalendarMembership(calendar.getId(), user.getId(), "OWNER"));
 		return calendar;
 	}
