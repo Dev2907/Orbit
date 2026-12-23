@@ -7,10 +7,12 @@ import { AuthStateService } from './auth-state.service';
 
 const AUTH_RETRIED = new HttpContextToken<boolean>(() => false);
 
+/** Identify authentication endpoints that bypass the interceptor. */
 function isPublicAuthRequest(url: string): boolean {
     return /^\/api\/auth\/(signup|login|refresh)(?:\?|$)/.test(url);
 }
 
+/** Redirect to sign-in with a local return URL. */
 function signInWithReturnUrl(router: Router): void {
     const returnUrl = router.url;
     const queryParams =
@@ -18,6 +20,7 @@ function signInWithReturnUrl(router: Router): void {
     void router.navigate(['/signin'], { queryParams });
 }
 
+/** Attach the access token and retry once after a successful refresh. */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
     if (!request.url.startsWith('/api/') || isPublicAuthRequest(request.url)) {
         return next(request);

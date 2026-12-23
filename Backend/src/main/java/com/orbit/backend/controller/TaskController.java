@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import com.orbit.backend.dto.TaskListResponse;
 import org.springframework.web.server.ResponseStatusException;
@@ -73,6 +74,24 @@ public class TaskController {
     }
 
     public record CompletionRequest(boolean completed) {}
+
+    @PatchMapping("/{taskId}/archive")
+    public ResponseEntity<Void> archive(@PathVariable UUID taskId) {
+        taskService.archive(taskId, authorizationService.requireCurrentUser());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{taskId}/restore")
+    public ResponseEntity<Void> restore(@PathVariable UUID taskId) {
+        taskService.restore(taskId, authorizationService.requireCurrentUser());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{taskId}")
+    public ResponseEntity<Void> delete(@PathVariable UUID taskId) {
+        taskService.delete(taskId, authorizationService.requireCurrentUser());
+        return ResponseEntity.noContent().build();
+    }
 
     @PatchMapping("/{taskId}/completion")
     public ResponseEntity<Void> setCompletion(@PathVariable UUID taskId, @RequestBody CompletionRequest request) {

@@ -17,15 +17,18 @@ export class AuthStateService {
 
     readonly accessToken = this.accessTokenState.asReadonly();
     readonly user = this.authenticatedUserState.asReadonly();
+    /** Sign in and store the returned access token and user in memory. */
     login(request: LoginRequest): Observable<AuthTokenResponse> {
         return this.authApi.login(request).pipe(tap((response) => this.acceptSession(response)));
     }
 
+    /** Use the current access token or try to restore the session. */
     ensureAuthenticated(): Observable<boolean> {
         if (this.hasUsableAccessToken()) return of(true);
         return this.refreshSession();
     }
 
+    /** Reuse a newer token if another request already refreshed it. */
     refreshAfterUnauthorized(tokenUsed: string | null): Observable<boolean> {
         const currentToken = this.accessTokenState();
         if (currentToken && currentToken !== tokenUsed && this.hasUsableAccessToken())
@@ -33,12 +36,14 @@ export class AuthStateService {
         return this.refreshSession();
     }
 
+    /** Remove the in-memory session data. */
     clearSession(): void {
         this.accessTokenState.set(null);
         this.accessTokenExpiresAt.set(0);
         this.authenticatedUserState.set(null);
     }
 
+    /** Share one refresh request among concurrent subscribers. */
     private refreshSession(): Observable<boolean> {
         if (this.refreshInFlight) return this.refreshInFlight;
 
@@ -52,18 +57,21 @@ export class AuthStateService {
             finalize(() => {
                 this.refreshInFlight = null;
             }),
+            // Concurrent subscribers must share the same HTTP refresh.
             shareReplay({ bufferSize: 1, refCount: false }),
         );
         this.refreshInFlight = refreshRequest;
         return refreshRequest;
     }
 
+    /** Store the access token, its expiry, and the signed-in user. */
     private acceptSession(response: AuthTokenResponse): void {
         this.accessTokenState.set(response.accessToken);
         this.accessTokenExpiresAt.set(Date.now() + response.expiresInSeconds * 1000);
         this.authenticatedUserState.set(response.user);
     }
 
+    /** Check whether the access token is still valid with a small expiry buffer. */
     private hasUsableAccessToken(): boolean {
         return this.accessTokenState() !== null && this.accessTokenExpiresAt() > Date.now() + 1000;
     }

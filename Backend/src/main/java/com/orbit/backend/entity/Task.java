@@ -139,6 +139,18 @@ public class Task {
 		return status;
 	}
 
+	public void archive(Instant archivedAt) {
+		this.archivedAt = archivedAt;
+	}
+
+	public Instant getArchivedAt() {
+		return archivedAt;
+	}
+
+	public void restore() {
+		this.archivedAt = null;
+	}
+
 	public void update(
 			UUID eventId,
 			String name,

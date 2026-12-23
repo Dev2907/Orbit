@@ -1,0 +1,295 @@
+<section class="agenda-page" aria-labelledby="agenda-title">
+    <a class="mobile-back" routerLink="/calendar">
+        ‹
+        <span>Calendar</span>
+    </a>
+    <header class="agenda-heading">
+        <div>
+            <h1 id="agenda-title">
+                <span class="desktop-heading">{{ heading() }}</span>
+                <span class="mobile-heading">{{ mobileHeading() }}</span>
+            </h1>
+            <p class="agenda-subtitle">{{ taskTotal() }} tasks · {{ eventTotal() }} events</p>
+        </div>
+        <details class="day-picker" #dayPicker>
+            <summary aria-label="Change agenda day" title="Change agenda day">
+                <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    aria-hidden="true"
+                >
+                    <rect x="3" y="5" width="18" height="16" rx="3" />
+                    <path d="M7 3v4m10-4v4M3 10h18" />
+                </svg>
+            </summary>
+            <div class="day-controls">
+                <div class="day-step">
+                    <button
+                        type="button"
+                        aria-label="Previous day"
+                        (click)="changeDay(-1); dayPicker.open = false"
+                    >
+                        ‹
+                    </button>
+                    <button type="button" (click)="goToday(); dayPicker.open = false">Today</button>
+                    <button
+                        type="button"
+                        aria-label="Next day"
+                        (click)="changeDay(1); dayPicker.open = false"
+                    >
+                        ›
+                    </button>
+                </div>
+                <input
+                    type="date"
+                    aria-label="Choose agenda date"
+                    [value]="date()"
+                    (change)="selectDate($event); dayPicker.open = false"
+                />
+            </div>
+        </details>
+    </header>
+
+    <div class="agenda-layout">
+        <div class="timeline">
+            <div class="filters" role="group" aria-label="Filter agenda">
+                <button
+                    type="button"
+                    [class.active]="filter() === 'all'"
+                    [attr.aria-pressed]="filter() === 'all'"
+                    (click)="filter.set('all')"
+                >
+                    All
+                </button>
+                <button
+                    type="button"
+                    [class.active]="filter() === 'tasks'"
+                    [attr.aria-pressed]="filter() === 'tasks'"
+                    (click)="filter.set('tasks')"
+                >
+                    Tasks
+                </button>
+                <button
+                    type="button"
+                    [class.active]="filter() === 'events'"
+                    [attr.aria-pressed]="filter() === 'events'"
+                    (click)="filter.set('events')"
+                >
+                    Events
+                </button>
+            </div>
+            @if (error()) {
+                <p class="message error" role="alert">
+                    Could not load the agenda.
+                    <button type="button" (click)="retry()">Retry</button>
+                </p>
+            }
+            @if (actionError()) {
+                <p class="message error" role="alert">
+                    Could not update the task. Please try again.
+                </p>
+            }
+            <div class="timeline-items" [attr.aria-busy]="loading()">
+                @for (
+                    item of visibleItems();
+                    track item.type + ':' + (item.type === 'task' ? item.task.id : item.event.id)
+                ) {
+                    <article
+                        class="timeline-row"
+                        [class.task-row]="item.type === 'task'"
+                        [class.event-row]="item.type === 'event'"
+                    >
+                        <div class="time">{{ timeLabel(item) }}</div>
+                        <div class="row-card">
+                            <div class="row-content">
+                                @if (item.type === 'task') {
+                                    <ng-container
+                                        [ngTemplateOutlet]="taskCheck"
+                                        [ngTemplateOutletContext]="{ $implicit: item.task }"
+                                    />
+                                } @else {
+                                    <span class="event-bullet" aria-hidden="true"></span>
+                                }
+                                <div class="row-details">
+                                    @if (item.type === 'task') {
+                                        <ng-container
+                                            [ngTemplateOutlet]="taskDetails"
+                                            [ngTemplateOutletContext]="{ $implicit: item.task }"
+                                        />
+                                    } @else {
+                                        <a [routerLink]="['/events', item.event.id]">
+                                            {{ item.event.name }}
+                                        </a>
+                                        <p>Ends {{ eventEndLabel(item.event.endsAt) }}</p>
+                                        <div class="row-tags">
+                                            @for (tag of item.event.tags; track tag) {
+                                                <span>{{ tag }}</span>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                                <div class="row-end">
+                                    <span class="type-label">
+                                        {{ item.type === 'task' ? 'Task' : 'Event' }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        @if (
+                            item.type === 'event' && tasksByEvent().get(item.event.id);
+                            as children
+                        ) {
+                            <div class="event-tasks" aria-label="Tasks linked to event">
+                                @for (task of children; track task.id) {
+                                    <div class="linked-task">
+                                        <ng-container
+                                            [ngTemplateOutlet]="taskCheck"
+                                            [ngTemplateOutletContext]="{ $implicit: task }"
+                                        />
+                                        <div class="row-details">
+                                            <ng-container
+                                                [ngTemplateOutlet]="taskDetails"
+                                                [ngTemplateOutletContext]="{ $implicit: task }"
+                                            />
+                                        </div>
+                                        <div class="row-end">
+                                            <span class="type-label">Task</span>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </article>
+                } @empty {
+                    @if (!loading() && !error()) {
+                        <p class="message">
+                            No {{ filter() === 'all' ? 'items' : filter() }} for this day{{
+                                hasMore() ? ' in the loaded pages' : ''
+                            }}.
+                        </p>
+                    }
+                }
+            </div>
+            @if (loading()) {
+                <p class="message" role="status">Loading agenda…</p>
+            }
+            @if (hasMore()) {
+                <button class="load-more" type="button" [disabled]="loading()" (click)="more()">
+                    Load more
+                </button>
+            }
+        </div>
+
+        <aside class="agenda-summary" aria-label="Daily summary">
+            <section class="summary-card progress-card">
+                <h2>Daily progress</h2>
+                <p
+                    role="progressbar"
+                    aria-label="Daily task completion"
+                    [attr.aria-valuenow]="progress()"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                >
+                    {{ completed() }} of {{ taskTotal() }} tasks complete
+                </p>
+                <div class="progress-track" aria-hidden="true">
+                    <span [style.width.%]="progress()"></span>
+                </div>
+            </section>
+            <section class="summary-card tasks-card">
+                <h2>{{ date() === today ? 'Today’s tasks' : 'Tasks for this day' }}</h2>
+                <p class="mobile-progress">{{ completed() }} of {{ taskTotal() }} complete</p>
+                <div class="mobile-progress-track progress-track" aria-hidden="true">
+                    <span [style.width.%]="progress()"></span>
+                </div>
+                @for (task of tasks().slice(0, 5); track task.id) {
+                    <div class="summary-task" [class.completed]="task.status === 'COMPLETED'">
+                        <label class="task-check">
+                            <input
+                                type="checkbox"
+                                [checked]="task.status === 'COMPLETED'"
+                                [disabled]="pendingTask() === task.id"
+                                [attr.aria-label]="'Complete ' + task.name"
+                                (change)="toggleTask(task, $event)"
+                            />
+                            <span class="check-symbol" aria-hidden="true">
+                                @if (task.status === 'COMPLETED') {
+                                    <svg
+                                        viewBox="0 0 16 16"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    >
+                                        <path d="m3 8 3 3 7-7" />
+                                    </svg>
+                                } @else {
+                                    <span class="empty-circle"></span>
+                                }
+                            </span>
+                        </label>
+                        <a [routerLink]="['/tasks', task.id]">{{ task.name }}</a>
+                    </div>
+                } @empty {
+                    <p>No tasks due this day.</p>
+                }
+            </section>
+            @if (reminder(); as next) {
+                <section class="summary-card reminder-card">
+                    <h2>Reminder set</h2>
+                    <p>{{ next.name }} · {{ reminderLabel(next.at) }}</p>
+                    <p>Notify {{ next.minutes }} minutes before</p>
+                </section>
+            }
+        </aside>
+    </div>
+</section>
+
+<ng-template #taskCheck let-task>
+    <label
+        class="completion-check"
+        [class.is-complete]="task.status === 'COMPLETED'"
+        [title]="task.status === 'COMPLETED' ? 'Mark as open' : 'Mark as complete'"
+    >
+        <input
+            type="checkbox"
+            [checked]="task.status === 'COMPLETED'"
+            [disabled]="pendingTask() === task.id"
+            [attr.aria-label]="(task.status === 'COMPLETED' ? 'Reopen ' : 'Complete ') + task.name"
+            (change)="toggleTask(task, $event)"
+        />
+        <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+        >
+            <path d="m3 8 3 3 7-7" />
+        </svg>
+    </label>
+</ng-template>
+
+<ng-template #taskDetails let-task>
+    <a [routerLink]="['/tasks', task.id]">{{ task.name }}</a>
+    <p
+        class="task-priority"
+        [class.priority-low]="task.priority === 1"
+        [class.priority-medium]="task.priority === 2"
+        [class.priority-high]="task.priority === 3"
+    >
+        {{ priorityLabel(task.priority) }} priority
+    </p>
+    <div class="row-tags">
+        @for (tag of task.tags; track tag) {
+            <span>{{ tag }}</span>
+        }
+    </div>
+</ng-template>

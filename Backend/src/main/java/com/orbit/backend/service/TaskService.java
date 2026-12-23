@@ -1,16 +1,34 @@
 package com.orbit.backend.service;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.orbit.backend.dto.TaskCreateRequest;
-import com.orbit.backend.dto.TaskResponse;
 import com.orbit.backend.dto.TaskListResponse;
+import com.orbit.backend.dto.TaskResponse;
 import com.orbit.backend.entity.CalendarMembership;
+import com.orbit.backend.entity.Event;
 import com.orbit.backend.entity.OrbitCalendar;
 import com.orbit.backend.entity.Tag;
 import com.orbit.backend.entity.Task;
 import com.orbit.backend.entity.TaskLink;
 import com.orbit.backend.entity.TaskTag;
 import com.orbit.backend.entity.User;
-import com.orbit.backend.entity.Event;
 import com.orbit.backend.exception.EventUnavailableException;
 import com.orbit.backend.repository.CalendarMembershipRepository;
 import com.orbit.backend.repository.EventRepository;
@@ -19,26 +37,9 @@ import com.orbit.backend.repository.TagRepository;
 import com.orbit.backend.repository.TaskLinkRepository;
 import com.orbit.backend.repository.TaskRepository;
 import com.orbit.backend.repository.TaskTagRepository;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.UUID;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Value;
 
 @Service
 public class TaskService {
-
 	private static final String DEFAULT_CALENDAR_NAME = "Personal";
 	private final ZoneId applicationZone;
 
@@ -69,6 +70,7 @@ public class TaskService {
 		this.applicationZone = ZoneId.of(configuredTimeZone);
 	}
 
+	/** Create a task in the user’s calendar. */
 	@Transactional
 	public TaskResponse create(TaskCreateRequest request, User user) {
 		OrbitCalendar calendar = calendarRepository.findFirstByOwner_IdOrderByCreatedAtAsc(user.getId())
@@ -129,11 +131,13 @@ public class TaskService {
 				task.getUpdatedAt());
 	}
 
+	/** Update a task owned by the user. */
 	@Transactional
 	public TaskResponse update(java.util.UUID taskId, TaskCreateRequest request, User user) {
-		Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
+		Task task = taskRepository.findByIdAndCalendar_Owner_Id(taskId, user.getId())
 				.orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
 		if (request.eventId() != null
+				&& !java.util.Objects.equals(request.eventId(), task.getEventId())
 				&& !eventRepository.existsByIdAndCalendar_IdAndArchivedAtIsNull(request.eventId(), task.getCalendar().getId())) {
 			throw new EventUnavailableException();
 		}
@@ -178,12 +182,13 @@ public class TaskService {
 
 	@Transactional(readOnly = true)
 	public TaskResponse get(java.util.UUID taskId, User user) {
-		Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
+		Task task = taskRepository.findByIdAndCalendar_Owner_Id(taskId, user.getId())
 				.orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
 		List<TaskLink> links = taskLinkRepository.findAllByTask_IdOrderByCreatedAtAsc(taskId);
 		return toResponse(task, taskTagRepository.findTagNamesByTaskId(taskId), links);
 	}
 
+    /** Return a filtered, sorted page of the user’s tasks. */
     @Transactional(readOnly = true)
     public TaskListResponse list(User user, String query, String status, int page, int size, String sort,
             LocalDate deadlineFrom, LocalDate deadlineTo) {
@@ -200,39 +205,69 @@ public class TaskService {
             default -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
         };
         Instant deadlineStart = deadlineFrom == null ? null : deadlineFrom.atStartOfDay(applicationZone).toInstant();
+        // Use the next day as an exclusive bound so the final date is included.
         Instant deadlineEnd = deadlineTo == null ? null : deadlineTo.plusDays(1).atStartOfDay(applicationZone).toInstant();
         PageRequest pageRequest = PageRequest.of(page, size, ordering);
+        ArchivedSearch filter = ArchivedSearch.parse(query);
+        boolean archived = filter.archived();
+        String search = filter.query();
         Page<Task> result = deadlineFrom == null
-                ? taskRepository.searchActive(user.getId(), selectedStatus, query.trim(), pageRequest)
-                : taskRepository.searchActiveByDeadline(user.getId(), selectedStatus, query.trim(), deadlineStart, deadlineEnd,
+                ? taskRepository.search(user.getId(), selectedStatus, search, archived, pageRequest)
+                : taskRepository.searchByDeadline(user.getId(), selectedStatus, search, archived, deadlineStart, deadlineEnd,
                         pageRequest);
-        List<UUID> ids = result.getContent().stream().map(Task::getId).toList();
+        List<TaskListResponse.TaskItem> items = listItems(result.getContent());
+        TaskRepository.TaskCounts counts = taskRepository.countTasks(user.getId(), archived);
+        return new TaskListResponse(items, result.getTotalElements(), counts.getAllCount(),
+                counts.getOpenCount(), counts.getCompletedCount(), page, size);
+    }
+
+    /** Build list responses with tags and event names for the supplied tasks. */
+    List<TaskListResponse.TaskItem> listItems(List<Task> tasks) {
+        // Fetch related names in batches to avoid a query per task.
+        List<UUID> ids = tasks.stream().map(Task::getId).toList();
         Map<UUID, List<String>> tags = new HashMap<>();
         if (!ids.isEmpty()) {
             for (Object[] row : taskTagRepository.findTagNamesByTaskIds(ids)) {
                 tags.computeIfAbsent((UUID) row[0], ignored -> new ArrayList<>()).add((String) row[1]);
             }
         }
-        List<UUID> eventIds = result.getContent().stream().map(Task::getEventId).filter(java.util.Objects::nonNull).distinct().toList();
+        List<UUID> eventIds = tasks.stream().map(Task::getEventId).filter(java.util.Objects::nonNull).distinct().toList();
         Map<UUID, String> eventNames = new HashMap<>();
         if (!eventIds.isEmpty()) {
             eventRepository.findAllById(eventIds).forEach(event -> eventNames.put(event.getId(), event.getName()));
         }
-        List<TaskListResponse.TaskItem> items = result.getContent().stream()
-                .map(task -> {
-                    return new TaskListResponse.TaskItem(task.getId(), task.getName(), eventNames.get(task.getEventId()),
-                            task.getDeadline(), task.getPriority(), task.getStatus(), tags.getOrDefault(task.getId(), List.of()));
-                })
+        return tasks.stream()
+                .map(task -> new TaskListResponse.TaskItem(task.getId(), task.getName(), task.getEventId(), eventNames.get(task.getEventId()),
+                            task.getDeadline(), task.getPriority(), task.getStatus(), tags.getOrDefault(task.getId(), List.of()),
+                            task.getArchivedAt() != null, task.getRemindBeforeMinutes()))
                 .toList();
-        long open = taskRepository.countByCalendar_Owner_IdAndArchivedAtIsNullAndStatus(user.getId(), "OPEN");
-        long completed = taskRepository.countByCalendar_Owner_IdAndArchivedAtIsNullAndStatus(user.getId(), "COMPLETED");
-        long all = taskRepository.countByCalendar_Owner_IdAndArchivedAtIsNull(user.getId());
-        return new TaskListResponse(items, result.getTotalElements(), all, open, completed, page, size);
+    }
+
+    @Transactional
+    public void archive(UUID taskId, User user) {
+        Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
+                .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
+        task.archive(java.time.Instant.now());
+    }
+
+    @Transactional
+    public void restore(UUID taskId, User user) {
+        Task task = taskRepository.findByIdAndCalendar_Owner_Id(taskId, user.getId())
+                .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
+        if (task.getArchivedAt() == null) throw new com.orbit.backend.exception.TaskUnavailableException();
+        task.restore();
+    }
+
+    @Transactional
+    public void delete(UUID taskId, User user) {
+        Task task = taskRepository.findByIdAndCalendar_Owner_Id(taskId, user.getId())
+                .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
+        taskRepository.delete(task);
     }
 
     @Transactional
     public void setCompletion(UUID taskId, boolean completed, User user) {
-        Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
+        Task task = taskRepository.findByIdAndCalendar_Owner_Id(taskId, user.getId())
                 .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
         task.update(task.getEventId(), task.getName(), task.getDescription(), task.getDeadline(),
                 task.getRemindBeforeMinutes(), task.getPriority(), completed);

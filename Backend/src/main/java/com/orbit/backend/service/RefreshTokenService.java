@@ -36,11 +36,13 @@ public class RefreshTokenService {
 		this.lifetime = lifetime;
 	}
 
+	/** Create and store a hashed refresh token for the user. */
 	@Transactional
 	public RefreshTokenGrant issue(User user) {
 		return persistToken(user);
 	}
 
+	/** Consume the supplied refresh token and issue its replacement. */
 	@Transactional
 	public RefreshTokenGrant rotate(String rawToken) {
 		if (rawToken == null || rawToken.isBlank()) {
@@ -56,6 +58,7 @@ public class RefreshTokenService {
 		}
 
 		UUID userId = current.getUser().getId();
+		// Only one concurrent rotation can consume this token.
 		int deleted = refreshTokenRepository.deleteActiveToken(tokenHash, now);
 		if (deleted != 1) {
 			throw new InvalidRefreshTokenException();
@@ -64,6 +67,7 @@ public class RefreshTokenService {
 		return persistToken(user);
 	}
 
+	/** Remove the refresh token if it belongs to the authenticated user. */
 	@Transactional
 	public void revoke(String rawToken, UUID authenticatedUserId) {
 		if (rawToken == null || rawToken.isBlank()) {
@@ -78,6 +82,7 @@ public class RefreshTokenService {
 		});
 	}
 
+	/** Remove expired refresh tokens and return the number deleted. */
 	@Transactional
 	public int deleteExpired(Instant now) {
 		return refreshTokenRepository.deleteExpired(now);

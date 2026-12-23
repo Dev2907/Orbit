@@ -2,6 +2,12 @@
 
 @import 'tailwindcss';
 
+@media (min-width: 721px) {
+  .workspace:has(orbit-agenda-page) {
+    padding-left: 28px;
+  }
+}
+
 .route-page-title {
   margin: 0;
   color: #e8f0fa;
@@ -52,6 +58,11 @@
 :is(.task-page, .event-page) .cancel-button { border: 1px solid #29384b; background: #182130; color: #d0d9e5; }
 :is(.task-page, .event-page) .cancel-button:hover { border-color: #40516a; }
 :is(.task-page, .event-page) .save-button:disabled { cursor: default; opacity: .6; }
+:is(.task-page, .event-page) .delete-button { min-height: 43px; padding: 0 16px; border: 1px solid #874354; border-radius: 9px; background: #271b26; color: #f28d9d; font: inherit; font-weight: 650; cursor: pointer; }
+:is(.task-page, .event-page) .delete-button:disabled { opacity: .6; cursor: default; }
+:is(.task-page, .event-page) .save-button { margin-left: auto; }
+.delete-button:hover { border-color: #f28d9d; }
+.delete-button:focus-visible { outline: 2px solid #63adf5; outline-offset: 2px; }
 :is(.task-page, .event-page) .success-message { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 15px; padding: 12px 15px; border: 1px solid #286a57; border-radius: 9px; background: #10251f; color: #d8f4e9; }
 :is(.task-page, .event-page) .success-message > span { color: #70d6ae; }
 :is(.task-page, .event-page) .success-message strong { font-size: 14px; }
@@ -73,7 +84,7 @@
   :is(.task-page, .event-page) .field-label { margin-bottom: 6px; font-size: 10px; }
   :is(.task-page, .event-page) .text-field { min-height: 44px; padding-right: 10px; padding-left: 10px; font-size: 13px; }
   :is(.task-page, .event-page) .two-column-fields { grid-template-columns: 1fr; gap: 12px; }
-  :is(.task-page, .event-page) .form-actions { position: sticky; bottom: 0; z-index: 2; display: block; padding: 18px 0 max(18px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgb(9 14 23 / 0%), #090e17 22%); }
+  :is(.task-page, .event-page) .form-actions { position: sticky; bottom: 0; z-index: 2; display: flex; padding: 18px 0 max(18px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgb(9 14 23 / 0%), #090e17 22%); }
   :is(.task-page, .event-page) .cancel-button { display: none; }
   :is(.task-page, .event-page) .save-button { width: 100%; min-height: 46px; }
 }

@@ -1,12 +1,10 @@
 package com.orbit.backend.service;
 
-import com.orbit.backend.dto.AuthTokenResponse;
-import com.orbit.backend.dto.AuthenticatedUserResponse;
-import com.orbit.backend.entity.User;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -14,6 +12,10 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
+
+import com.orbit.backend.dto.AuthTokenResponse;
+import com.orbit.backend.dto.AuthenticatedUserResponse;
+import com.orbit.backend.entity.User;
 @Service
 public class AccessTokenService {
 

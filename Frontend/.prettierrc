@@ -3,9 +3,17 @@
   "singleQuote": true,
   "overrides": [
     {
+      "files": "*.ts",
+      "options": {
+        "tabWidth": 4
+      }
+    },
+    {
       "files": "*.html",
       "options": {
-        "parser": "angular"
+        "parser": "angular",
+        "tabWidth": 4,
+        "htmlWhitespaceSensitivity": "ignore"
       }
     }
   ]

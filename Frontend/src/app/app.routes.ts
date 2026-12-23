@@ -29,7 +29,8 @@ export const routes: Routes = [
             {
                 path: 'tasks',
                 pathMatch: 'full',
-                loadComponent: () => import('./tasks/task-list/task-list').then((m) => m.TaskListPage),
+                loadComponent: () =>
+                    import('./tasks/task-list/task-list').then((m) => m.TaskListPage),
             },
             {
                 path: 'tasks/new',
@@ -49,7 +50,8 @@ export const routes: Routes = [
             {
                 path: 'events',
                 pathMatch: 'full',
-                loadComponent: () => import('./events/event-list/event-list').then((m) => m.EventListPage),
+                loadComponent: () =>
+                    import('./events/event-list/event-list').then((m) => m.EventListPage),
             },
             {
                 path: 'events/:eventId',
