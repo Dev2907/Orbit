@@ -33,7 +33,9 @@ describe('App', () => {
         const compiled = fixture.nativeElement as HTMLElement;
 
         expect(compiled.querySelector('orbit-sidebar')).toBeTruthy();
-        expect(compiled.querySelector('orbit-calendar-page h1')?.textContent).toContain('Calendar');
+        expect(
+            compiled.querySelector('orbit-calendar-page h1 .desktop-title')?.textContent,
+        ).toContain('Your calendar');
     });
 
     it('opens the task form from the New task menu', async () => {
@@ -66,7 +68,7 @@ describe('App', () => {
         expect(fixture.nativeElement.querySelector('orbit-task-form')).toBeNull();
         expect(
             fixture.nativeElement.querySelector('orbit-calendar-page h1')?.textContent,
-        ).toContain('Calendar');
+        ).toContain('Your calendar');
     });
 
     it('returns to Calendar when the task form is cancelled', async () => {
@@ -88,7 +90,7 @@ describe('App', () => {
         expect(fixture.nativeElement.querySelector('orbit-task-form')).toBeNull();
         expect(
             fixture.nativeElement.querySelector('orbit-calendar-page h1')?.textContent,
-        ).toContain('Calendar');
+        ).toContain('Your calendar');
         expect(
             fixture.nativeElement.querySelector('a[href="/tasks"]')?.getAttribute('aria-current'),
         ).toBeFalsy();

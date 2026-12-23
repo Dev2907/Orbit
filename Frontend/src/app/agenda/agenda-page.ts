@@ -6,7 +6,7 @@ import { EMPTY, Subject, catchError, finalize, map, startWith, switchMap, tap } 
 import { AgendaApiService } from './agenda-api.service';
 import { EventListItem } from '../events/event-api.service';
 import { TaskApiService, TaskListItem } from '../tasks/task-api.service';
-import { dateKey, parseDateKey, shiftDate } from './agenda-date';
+import { dateKey, parseDateKey, shiftDate } from '../shared/calendar-date';
 
 type AgendaFilter = 'all' | 'tasks' | 'events';
 type AgendaItem =

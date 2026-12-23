@@ -3,7 +3,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { AgendaPage } from '../app/agenda/agenda-page';
 import { AgendaApiService, AgendaResponse } from '../app/agenda/agenda-api.service';
-import { parseDateKey, shiftDate } from '../app/agenda/agenda-date';
+import { parseDateKey, shiftDate } from '../app/shared/calendar-date';
 import { TaskApiService } from '../app/tasks/task-api.service';
 
 describe('AgendaPage', () => {

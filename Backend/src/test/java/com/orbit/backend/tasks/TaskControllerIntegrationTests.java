@@ -52,6 +52,73 @@ class TaskControllerIntegrationTests {
 	private static final String PASSWORD = "orbit-task-integration-password";
 
     @Test
+    void calendarSummaryUsesLiveOwnedSchedule() throws Exception {
+        User user = createUser();
+        String token = accessToken(login(user));
+        OrbitCalendar calendar = createCalendar(user);
+        Instant now = Instant.now();
+        var zone = java.time.ZoneId.of("Asia/Kolkata");
+        var today = now.atZone(zone).toLocalDate();
+        Instant deadline = now.plusSeconds(60);
+        eventRepository.save(new Event(calendar, user, "Ongoing session", null,
+                now.minusSeconds(3600), now.plusSeconds(3600), null));
+        taskRepository.save(new Task(calendar, user, null, "Due soon", null, deadline, null, 3, false));
+        Task archived = new Task(calendar, user, null, "Archived", null, deadline, null, 2, false);
+        archived.archive(now);
+        taskRepository.save(archived);
+        User other = createUser();
+        taskRepository.save(new Task(createCalendar(other), other, null, "Private", null, deadline, null, 2, false));
+        int todayTasks = deadline.atZone(zone).toLocalDate().equals(today) ? 1 : 0;
+
+        mockMvc.perform(get("/api/calendar").header("Authorization", "Bearer " + token)
+                .param("start", "2030-01-15").param("days", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.date").value(today.toString()))
+                .andExpect(jsonPath("$.summary.tasks").value(todayTasks))
+                .andExpect(jsonPath("$.summary.events").value(1))
+                .andExpect(jsonPath("$.summary.dueSoon").value(1))
+                .andExpect(jsonPath("$.summary.upcoming.length()").value(2))
+                .andExpect(jsonPath("$.summary.upcoming[0].name").value("Ongoing session"))
+                .andExpect(jsonPath("$.summary.upcoming[0].ongoing").value(true))
+                .andExpect(jsonPath("$.summary.upcoming[1].name").value("Due soon"));
+    }
+
+    @Test
+    void calendarRangeReturnsBoundedOwnedEntriesAndDailyTotals() throws Exception {
+        User user = createUser();
+        String token = accessToken(login(user));
+        OrbitCalendar calendar = createCalendar(user);
+        Instant start = Instant.parse("2030-01-14T18:30:00Z");
+        eventRepository.save(new Event(calendar, user, "Overnight", null,
+                start.minusSeconds(3600), start.plusSeconds(3600), null));
+        for (int i = 0; i < 4; i++) {
+            taskRepository.save(new Task(calendar, user, null, "Task " + i, null,
+                    start.plusSeconds(7200 + i), null, 2, false));
+        }
+        Task archived = new Task(calendar, user, null, "Archived", null, start, null, 2, false);
+        archived.archive(start);
+        taskRepository.save(archived);
+        User other = createUser();
+        OrbitCalendar otherCalendar = createCalendar(other);
+        taskRepository.save(new Task(otherCalendar, other, null, "Private", null, start, null, 2, false));
+
+        mockMvc.perform(get("/api/calendar").header("Authorization", "Bearer " + token)
+                .param("start", "2030-01-15").param("days", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.days.length()").value(1))
+                .andExpect(jsonPath("$.days[0].date").value("2030-01-15"))
+                .andExpect(jsonPath("$.days[0].total").value(5))
+                .andExpect(jsonPath("$.days[0].items.length()").value(3))
+                .andExpect(jsonPath("$.days[0].items[0].name").value("Overnight"))
+                .andExpect(jsonPath("$.days[0].items[0].time").doesNotExist());
+        mockMvc.perform(get("/api/calendar").header("Authorization", "Bearer " + token)
+                .param("start", "2030-01-15").param("days", "43"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/calendar").param("start", "2030-01-15").param("days", "1"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void loadsOwnedAgendaWithDailyCountsAndLinkedTasks() throws Exception {
         User user = createUser();
         String token = accessToken(login(user));

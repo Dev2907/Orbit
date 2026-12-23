@@ -140,6 +140,10 @@ export class TaskFormPage {
 
         const taskId = this.route.snapshot.paramMap.get('taskId');
         if (taskId) this.loadTask(taskId);
+        else {
+            const name = this.route.snapshot.queryParamMap?.get('name')?.trim().slice(0, 120);
+            if (name) this.form.controls.name.setValue(name);
+        }
     }
 
     protected get links() {

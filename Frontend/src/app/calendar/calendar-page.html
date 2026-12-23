@@ -1,0 +1,193 @@
+<section class="calendar-page" aria-labelledby="calendar-title">
+    <div class="calendar-layout">
+        <div class="calendar-main">
+            <header class="calendar-header">
+                <div>
+                    <h1 id="calendar-title">
+                        <span class="desktop-title">Your calendar</span>
+                        <span class="mobile-title">{{ monthLabel() }}</span>
+                    </h1>
+                    <p class="desktop-title">Everything you need to stay on track.</p>
+                    <p class="mobile-title">Your calendar</p>
+                </div>
+                <div class="month-controls">
+                    <button type="button" aria-label="Previous month" (click)="changeMonth(-1)">
+                        ‹
+                    </button>
+                    <span class="desktop-title">{{ monthLabel() }}</span>
+                    <button type="button" aria-label="Next month" (click)="changeMonth(1)">
+                        ›
+                    </button>
+                    <button type="button" class="today-button" (click)="goToday()">Today</button>
+                </div>
+            </header>
+
+            @if (error()) {
+                <p class="error" role="alert">
+                    Could not load the calendar.
+                    <button type="button" (click)="retry()">Retry</button>
+                </p>
+            }
+
+            <div class="calendar-grid" [attr.aria-busy]="loading()">
+                @for (weekday of weekdays; track weekday) {
+                    <div class="weekday">{{ weekday }}</div>
+                }
+                @for (day of days(); track day.date) {
+                    <a
+                        class="day"
+                        [class.outside-month]="!day.inMonth"
+                        [class.today]="day.date === today"
+                        [routerLink]="['/agenda']"
+                        [queryParams]="{ date: day.date }"
+                        [attr.aria-current]="day.date === today ? 'date' : null"
+                        [attr.aria-label]="day.label + ', ' + day.total + ' items. Open agenda'"
+                    >
+                        <span class="day-number">{{ day.number }}</span>
+                        <div class="day-items">
+                            @for (item of day.items; track item.type + item.id) {
+                                <span
+                                    class="calendar-item"
+                                    [class.event-item]="item.type === 'event'"
+                                >
+                                    <i
+                                        class="dot"
+                                        [class.event-dot]="item.type === 'event'"
+                                        [class.task-dot]="item.type === 'task'"
+                                    ></i>
+                                    <span class="item-time">{{ item.time ?? 'Continues' }}</span>
+                                    <span class="item-name">{{ item.name }}</span>
+                                </span>
+                            }
+                            @if (day.total > day.items.length) {
+                                <span class="more-items">
+                                    +{{ day.total - day.items.length }} more
+                                </span>
+                            }
+                        </div>
+                    </a>
+                }
+            </div>
+        </div>
+
+        @if (summary(); as data) {
+            <aside class="calendar-rail" aria-label="Calendar overview">
+                <section class="glance">
+                    <a
+                        class="glance-header"
+                        [routerLink]="['/agenda']"
+                        [queryParams]="{ date: data.date }"
+                        aria-label="Open today's agenda"
+                    >
+                        <div class="glance-heading">
+                            <h2>Today at a glance</h2>
+                            <span>{{ summaryDate() }}</span>
+                        </div>
+                        <span class="glance-arrow" aria-hidden="true">↗</span>
+                    </a>
+                    <div
+                        class="glance-bar"
+                        role="img"
+                        [attr.aria-label]="data.tasks + ' tasks and ' + data.events + ' events today'"
+                    >
+                        @if (data.tasks > 0) {
+                            <span class="task-bar" [style.flex-grow]="data.tasks"></span>
+                        }
+                        @if (data.events > 0) {
+                            <span class="event-bar" [style.flex-grow]="data.events"></span>
+                        }
+                    </div>
+                    <div class="stats">
+                        <div>
+                            <strong class="task-color">{{ data.tasks }}</strong>
+                            <span>Tasks</span>
+                        </div>
+                        <div>
+                            <strong class="event-color">{{ data.events }}</strong>
+                            <span>Events</span>
+                        </div>
+                        <div>
+                            <strong class="due-color">{{ data.dueSoon }}</strong>
+                            <span>Due in 24h</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="up-next">
+                    <h2>Up next</h2>
+                    @for (item of data.upcoming; track item.type + item.id) {
+                        <a
+                            class="rail-item"
+                            [class.event-accent]="item.type === 'event'"
+                            [routerLink]="[item.type === 'task' ? '/tasks' : '/events', item.id]"
+                        >
+                            <strong>{{ item.name }}</strong>
+                            <span>{{ upcomingLabel(item) }}</span>
+                        </a>
+                    } @empty {
+                        <p class="muted">Nothing scheduled in the next 7 days.</p>
+                    }
+                </section>
+
+                <section class="rail-card capture">
+                    <h2>Quick capture</h2>
+                    <form (submit)="capture('task', $event)">
+                        <input
+                            type="text"
+                            maxlength="120"
+                            placeholder="Add a task or event…"
+                            aria-label="Quick capture name"
+                            [value]="captureDraft()"
+                            (input)="updateCapture($event)"
+                        />
+                        @if (captureDraft().trim()) {
+                            <div class="capture-actions">
+                                <button type="submit">Create task</button>
+                                <button type="button" (click)="capture('event')">
+                                    Create event
+                                </button>
+                            </div>
+                        }
+                    </form>
+                </section>
+
+                <section class="rail-card future">
+                    <h2>A little help, later</h2>
+                    <p>Orbit can suggest tasks from a message when you connect your inbox.</p>
+                </section>
+            </aside>
+
+            <section class="mobile-summary" aria-label="Today's schedule">
+                <a
+                    class="mobile-stats"
+                    [routerLink]="['/agenda']"
+                    [queryParams]="{ date: data.date }"
+                >
+                    <strong>{{ shortSummaryDate() }}</strong>
+                    <span>{{ data.tasks }} tasks · {{ data.events }} events</span>
+                </a>
+                <div class="mobile-summary-heading">
+                    <h2>Today</h2>
+                    <a [routerLink]="['/agenda']" [queryParams]="{ date: data.date }">
+                        See agenda →
+                    </a>
+                </div>
+                @for (item of data.todayItems; track item.type + item.id) {
+                    <a
+                        class="rail-item"
+                        [class.event-accent]="item.type === 'event'"
+                        [routerLink]="[item.type === 'task' ? '/tasks' : '/events', item.id]"
+                    >
+                        <strong>{{ item.name }}</strong>
+                        <span>
+                            {{ item.time ?? 'Continues' }} ·
+                            {{ item.type === 'task' ? 'Task' : 'Event' }}
+                        </span>
+                    </a>
+                } @empty {
+                    <p class="muted">Nothing scheduled today.</p>
+                }
+            </section>
+        }
+    </div>
+</section>
