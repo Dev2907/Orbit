@@ -24,6 +24,7 @@ public class EventArchiveService {
 		this.archiveAfterDays = archiveAfterDays;
 	}
 
+	/** Archive events that ended before the configured retention cutoff. */
 	@Scheduled(cron = "${orbit.events.archive-cron:0 0 2 * * *}", zone = "UTC")
 	@Transactional
 	public int archiveEndedEvents() {

@@ -2,6 +2,12 @@
 
 @import 'tailwindcss';
 
+@media (min-width: 721px) {
+  .workspace:has(orbit-agenda-page) {
+    padding-left: 28px;
+  }
+}
+
 .route-page-title {
   margin: 0;
   color: #e8f0fa;

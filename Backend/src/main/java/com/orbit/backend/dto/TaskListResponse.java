@@ -13,6 +13,6 @@ public record TaskListResponse(
         int page,
         int size
 ) {
-    public record TaskItem(UUID id, String name, String eventName, Instant deadline, Integer priority, String status, List<String> tags, boolean archived) {
+    public record TaskItem(UUID id, String name, UUID eventId, String eventName, Instant deadline, Integer priority, String status, List<String> tags, boolean archived, Integer remindBeforeMinutes) {
     }
 }

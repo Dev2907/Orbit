@@ -21,6 +21,7 @@ public class SignupService {
 		this.passwordEncoder = passwordEncoder;
 	}
 
+	/** Create an account with a hashed password and unique identifiers. */
 	@Transactional
 	public SignupResponse signup(SignupRequest request) {
 		String email = request.email().toLowerCase(Locale.ROOT);

@@ -70,6 +70,7 @@ public class TaskService {
 		this.applicationZone = ZoneId.of(configuredTimeZone);
 	}
 
+	/** Create a task in the user’s calendar. */
 	@Transactional
 	public TaskResponse create(TaskCreateRequest request, User user) {
 		OrbitCalendar calendar = calendarRepository.findFirstByOwner_IdOrderByCreatedAtAsc(user.getId())
@@ -130,6 +131,7 @@ public class TaskService {
 				task.getUpdatedAt());
 	}
 
+	/** Update a task owned by the user. */
 	@Transactional
 	public TaskResponse update(java.util.UUID taskId, TaskCreateRequest request, User user) {
 		Task task = taskRepository.findByIdAndCalendar_Owner_Id(taskId, user.getId())
@@ -186,6 +188,7 @@ public class TaskService {
 		return toResponse(task, taskTagRepository.findTagNamesByTaskId(taskId), links);
 	}
 
+    /** Return a filtered, sorted page of the user’s tasks. */
     @Transactional(readOnly = true)
     public TaskListResponse list(User user, String query, String status, int page, int size, String sort,
             LocalDate deadlineFrom, LocalDate deadlineTo) {
@@ -202,6 +205,7 @@ public class TaskService {
             default -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
         };
         Instant deadlineStart = deadlineFrom == null ? null : deadlineFrom.atStartOfDay(applicationZone).toInstant();
+        // Use the next day as an exclusive bound so the final date is included.
         Instant deadlineEnd = deadlineTo == null ? null : deadlineTo.plusDays(1).atStartOfDay(applicationZone).toInstant();
         PageRequest pageRequest = PageRequest.of(page, size, ordering);
         ArchivedSearch filter = ArchivedSearch.parse(query);
@@ -211,28 +215,32 @@ public class TaskService {
                 ? taskRepository.search(user.getId(), selectedStatus, search, archived, pageRequest)
                 : taskRepository.searchByDeadline(user.getId(), selectedStatus, search, archived, deadlineStart, deadlineEnd,
                         pageRequest);
-        List<UUID> ids = result.getContent().stream().map(Task::getId).toList();
+        List<TaskListResponse.TaskItem> items = listItems(result.getContent());
+        TaskRepository.TaskCounts counts = taskRepository.countTasks(user.getId(), archived);
+        return new TaskListResponse(items, result.getTotalElements(), counts.getAllCount(),
+                counts.getOpenCount(), counts.getCompletedCount(), page, size);
+    }
+
+    /** Build list responses with tags and event names for the supplied tasks. */
+    List<TaskListResponse.TaskItem> listItems(List<Task> tasks) {
+        // Fetch related names in batches to avoid a query per task.
+        List<UUID> ids = tasks.stream().map(Task::getId).toList();
         Map<UUID, List<String>> tags = new HashMap<>();
         if (!ids.isEmpty()) {
             for (Object[] row : taskTagRepository.findTagNamesByTaskIds(ids)) {
                 tags.computeIfAbsent((UUID) row[0], ignored -> new ArrayList<>()).add((String) row[1]);
             }
         }
-        List<UUID> eventIds = result.getContent().stream().map(Task::getEventId).filter(java.util.Objects::nonNull).distinct().toList();
+        List<UUID> eventIds = tasks.stream().map(Task::getEventId).filter(java.util.Objects::nonNull).distinct().toList();
         Map<UUID, String> eventNames = new HashMap<>();
         if (!eventIds.isEmpty()) {
             eventRepository.findAllById(eventIds).forEach(event -> eventNames.put(event.getId(), event.getName()));
         }
-        List<TaskListResponse.TaskItem> items = result.getContent().stream()
-                .map(task -> {
-                    return new TaskListResponse.TaskItem(task.getId(), task.getName(), eventNames.get(task.getEventId()),
+        return tasks.stream()
+                .map(task -> new TaskListResponse.TaskItem(task.getId(), task.getName(), task.getEventId(), eventNames.get(task.getEventId()),
                             task.getDeadline(), task.getPriority(), task.getStatus(), tags.getOrDefault(task.getId(), List.of()),
-                            task.getArchivedAt() != null);
-                })
+                            task.getArchivedAt() != null, task.getRemindBeforeMinutes()))
                 .toList();
-        TaskRepository.TaskCounts counts = taskRepository.countTasks(user.getId(), archived);
-        return new TaskListResponse(items, result.getTotalElements(), counts.getAllCount(),
-                counts.getOpenCount(), counts.getCompletedCount(), page, size);
     }
 
     @Transactional

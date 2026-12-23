@@ -13,12 +13,19 @@ describe('Sidebar', () => {
             imports: [Sidebar],
             providers: [
                 provideRouter(routes),
-                { provide: EventApiService, useValue: { getSidebarCounts: () => of({ taskCount: 7, eventCount: 3 }) } },
+                {
+                    provide: EventApiService,
+                    useValue: { getSidebarCounts: () => of({ taskCount: 7, eventCount: 3 }) },
+                },
                 {
                     provide: AuthStateService,
                     useValue: {
                         ensureAuthenticated: () => of(true),
-                        user: () => ({ id: 'user-1', email: 'orbit@example.com', username: 'orbit_user' }),
+                        user: () => ({
+                            id: 'user-1',
+                            email: 'orbit@example.com',
+                            username: 'orbit_user',
+                        }),
                     },
                 },
             ],
@@ -28,8 +35,12 @@ describe('Sidebar', () => {
     it('shows task and event counts with navigation links', () => {
         const fixture = TestBed.createComponent(Sidebar);
         fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('a[href="/tasks"] .nav-count').textContent.trim()).toBe('7');
-        expect(fixture.nativeElement.querySelector('a[href="/events"] .nav-count').textContent.trim()).toBe('3');
+        expect(
+            fixture.nativeElement.querySelector('a[href="/tasks"] .nav-count').textContent.trim(),
+        ).toBe('7');
+        expect(
+            fixture.nativeElement.querySelector('a[href="/events"] .nav-count').textContent.trim(),
+        ).toBe('3');
     });
 
     it('uses route links for Calendar and Agenda', async () => {
@@ -60,8 +71,12 @@ describe('Sidebar', () => {
         const fixture = TestBed.createComponent(Sidebar);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.querySelector('.profile-name').textContent.trim()).toBe('orbit_user');
-        expect(fixture.nativeElement.querySelector('.profile-avatar').textContent.trim()).toBe('OR');
+        expect(fixture.nativeElement.querySelector('.profile-name').textContent.trim()).toBe(
+            'orbit_user',
+        );
+        expect(fixture.nativeElement.querySelector('.profile-avatar').textContent.trim()).toBe(
+            'OR',
+        );
     });
 
     it('links to Tasks and marks it active on task routes', async () => {
@@ -70,8 +85,9 @@ describe('Sidebar', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const tasksIndicator = fixture.nativeElement.querySelector('a[routerLink="/tasks"]')
-          ?? fixture.nativeElement.querySelector('a[href="/tasks"]');
+        const tasksIndicator =
+            fixture.nativeElement.querySelector('a[routerLink="/tasks"]') ??
+            fixture.nativeElement.querySelector('a[href="/tasks"]');
         expect(tasksIndicator.tagName).toBe('A');
         expect(tasksIndicator.getAttribute('aria-current')).toBe('page');
         expect(tasksIndicator.classList.contains('nav-item-active')).toBe(true);

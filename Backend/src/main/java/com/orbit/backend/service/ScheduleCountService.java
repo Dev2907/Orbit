@@ -18,6 +18,7 @@ public class ScheduleCountService {
         this.eventRepository = eventRepository;
     }
 
+    /** Calculate the task and event counts shown in the sidebar. */
     @Transactional(readOnly = true)
     public SidebarCountsResponse getCounts(User user) {
         return new SidebarCountsResponse(taskRepository.countByCalendar_Owner_IdAndArchivedAtIsNullAndStatus(user.getId(), "OPEN"),

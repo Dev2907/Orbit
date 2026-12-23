@@ -11,6 +11,27 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface TaskRepository extends JpaRepository<Task, UUID> {
+    @Query("SELECT t FROM Task t WHERE t.calendar.owner.id = :ownerId AND t.archivedAt IS NULL "
+            + "AND t.deadline >= :start AND t.deadline < :end ORDER BY t.deadline ASC, t.id ASC")
+    org.springframework.data.domain.Slice<Task> findAgendaTasks(@Param("ownerId") UUID ownerId,
+            @Param("start") Instant start, @Param("end") Instant end, Pageable pageable);
+
+    interface AgendaTaskCounts {
+        long getAllCount();
+        long getCompletedCount();
+    }
+
+    @Query("SELECT COUNT(t) AS allCount, "
+            + "COALESCE(SUM(CASE WHEN t.status = 'COMPLETED' THEN 1 ELSE 0 END), 0) AS completedCount "
+            + "FROM Task t WHERE t.calendar.owner.id = :ownerId AND t.archivedAt IS NULL "
+            + "AND t.deadline >= :start AND t.deadline < :end")
+    AgendaTaskCounts countAgendaTasks(@Param("ownerId") UUID ownerId,
+            @Param("start") Instant start, @Param("end") Instant end);
+
+    @Query("SELECT t FROM Task t WHERE t.calendar.owner.id = :ownerId AND t.archivedAt IS NULL "
+            + "AND t.eventId IN :eventIds ORDER BY t.createdAt ASC, t.id ASC")
+    List<Task> findAgendaEventTasks(@Param("ownerId") UUID ownerId, @Param("eventIds") List<UUID> eventIds);
+
     @Query("SELECT t FROM Task t WHERE t.calendar.owner.id = :ownerId "
             + "AND ((:archived = true AND t.archivedAt IS NOT NULL) OR (:archived = false AND t.archivedAt IS NULL)) "
             + "AND (:status IS NULL OR t.status = :status) "

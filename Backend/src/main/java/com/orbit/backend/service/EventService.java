@@ -68,6 +68,7 @@ public class EventService {
 		this.applicationZone = ZoneId.of(configuredTimeZone);
 	}
 
+	/** Create an event in the user’s calendar. */
 	@Transactional
 	public EventResponse create(EventCreateRequest request, User user) {
 		if (!request.endsAt().isAfter(request.startsAt())) {
@@ -128,6 +129,7 @@ public class EventService {
 		return toResponse(event, calendar.getId(), tagNames, linkResponses, prepTaskResponses);
 }
 
+	/** Update an event owned by the user. */
 	@Transactional
 	public EventResponse update(java.util.UUID eventId, EventCreateRequest request, User user) {
 		if (!request.endsAt().isAfter(request.startsAt())) {
@@ -180,6 +182,7 @@ public class EventService {
 				linkResponses, prepTaskResponses);
 }
 
+	/** Search active events available to the user for linking. */
 	@Transactional(readOnly = true)
 	public List<EventOptionResponse> searchAvailableEvents(User user, String query) {
 		String normalizedQuery = query == null ? "" : query.trim();
@@ -195,6 +198,7 @@ public class EventService {
 				.orElseGet(List::of);
 	}
 
+	/** Return a filtered, sorted page of the user’s events. */
 	@Transactional(readOnly = true)
 	public EventListResponse list(User user, String query, String status, int page, int size, String sort,
 			LocalDate rangeFrom, LocalDate rangeTo) {
@@ -224,7 +228,8 @@ public class EventService {
 		}
 		List<EventListResponse.EventItem> items = result.getContent().stream()
 				.map(event -> new EventListResponse.EventItem(event.getId(), event.getName(), event.getStartsAt(),
-						event.getEndsAt(), tags.getOrDefault(event.getId(), List.of()), event.getArchivedAt() != null))
+						event.getEndsAt(), tags.getOrDefault(event.getId(), List.of()), event.getArchivedAt() != null,
+						event.getRemindBeforeMinutes()))
 				.toList();
 		EventRepository.EventCounts counts = eventRepository.countEvents(user.getId(), now, filter.archived());
 		return new EventListResponse(items, result.getTotalElements(), counts.getAllCount(),

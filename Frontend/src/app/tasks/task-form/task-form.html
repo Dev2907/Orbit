@@ -172,13 +172,13 @@
                             Deadline
                             <span class="optional-field">(optional)</span>
                         </label>
-                        <input
-                            id="task-deadline"
-                            class="text-field"
-                            type="datetime-local"
-                            formControlName="deadline"
-                        />
-                        <p class="field-hint">Add a date if this task needs one.</p>
+                        <div class="deadline-inputs">
+                            <input id="task-deadline" class="text-field" type="date"
+                                [value]="deadlineDate" (input)="setDeadlineDate($event)" />
+                            <input id="task-deadline-time" class="text-field" type="time" aria-label="Deadline time (optional)"
+                                [value]="deadlineTime" [disabled]="!deadlineDate" (input)="setDeadlineTime($event)" />
+                        </div>
+                        <p class="field-hint">Time is optional. Date-only deadlines end at 11:59 PM.</p>
                     </div>
                     <div class="field-group">
                         <label class="field-label" for="task-reminder">Remind before</label>

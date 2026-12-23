@@ -51,6 +51,63 @@ class TaskControllerIntegrationTests {
 
 	private static final String PASSWORD = "orbit-task-integration-password";
 
+    @Test
+    void loadsOwnedAgendaWithDailyCountsAndLinkedTasks() throws Exception {
+        User user = createUser();
+        String token = accessToken(login(user));
+        OrbitCalendar calendar = createCalendar(user);
+        Instant start = Instant.parse("2030-01-14T18:30:00Z");
+        Instant end = Instant.parse("2030-01-15T18:30:00Z");
+        Event event = eventRepository.saveAndFlush(new Event(calendar, user, "Overnight", null,
+                start.minusSeconds(3600), start.plusSeconds(3600), null));
+        Task linked = taskRepository.save(new Task(calendar, user, event.getId(), "Prepare", null,
+                null, null, 2, false));
+        Task archivedLinked = new Task(calendar, user, event.getId(), "Archived preparation", null,
+                null, null, 2, false);
+        archivedLinked.archive(start);
+        taskRepository.save(archivedLinked);
+        Tag tag = tagRepository.save(new Tag(calendar, "Study"));
+        taskTagRepository.save(new TaskTag(linked.getId(), tag.getId(), calendar.getId()));
+        taskRepository.save(new Task(calendar, user, null, "Completed", null, start, null, 2, true));
+        for (int i = 0; i < 20; i++) {
+            taskRepository.save(new Task(calendar, user, null, "Task " + i, null,
+                    start.plusSeconds(i + 1), null, 2, false));
+        }
+        taskRepository.save(new Task(calendar, user, null, "Tomorrow", null, end, null, 2, true));
+        Task archived = new Task(calendar, user, null, "Archived", null, start, null, 2, true);
+        archived.archive(start);
+        taskRepository.save(archived);
+        User other = createUser();
+        OrbitCalendar otherCalendar = createCalendar(other);
+        taskRepository.save(new Task(otherCalendar, other, null, "Private", null, start, null, 2, true));
+        eventRepository.save(new Event(otherCalendar, other, "Private event", null, start, end, null));
+
+        mockMvc.perform(get("/api/agenda").header("Authorization", "Bearer " + token)
+                .param("date", "2030-01-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.taskTotal").value(21))
+                .andExpect(jsonPath("$.completed").value(1))
+                .andExpect(jsonPath("$.eventTotal").value(1))
+                .andExpect(jsonPath("$.tasks.length()").value(20))
+                .andExpect(jsonPath("$.events[0].name").value("Overnight"))
+                .andExpect(jsonPath("$.relatedTasks.length()").value(1))
+                .andExpect(jsonPath("$.relatedTasks[0].name").value("Prepare"))
+                .andExpect(jsonPath("$.relatedTasks[0].tags[0]").value("Study"))
+                .andExpect(jsonPath("$.hasMore").value(true));
+        mockMvc.perform(get("/api/agenda").header("Authorization", "Bearer " + token)
+                .param("date", "2030-01-15").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tasks.length()").value(1))
+                .andExpect(jsonPath("$.events.length()").value(0))
+                .andExpect(jsonPath("$.hasMore").value(false));
+        mockMvc.perform(get("/api/agenda").header("Authorization", "Bearer " + token)
+                .param("date", "2030-01-15").param("page", "-1"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/agenda").param("date", "2030-01-15"))
+                .andExpect(status().isUnauthorized());
+    }
+
+
 	@Autowired
 	private MockMvc mockMvc;
 

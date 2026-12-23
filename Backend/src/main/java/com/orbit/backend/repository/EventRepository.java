@@ -14,6 +14,11 @@ import org.springframework.data.repository.query.Param;
 import com.orbit.backend.entity.Event;
 
 public interface EventRepository extends JpaRepository<Event, UUID> {
+    @Query("SELECT e FROM Event e WHERE e.calendar.owner.id = :ownerId AND e.archivedAt IS NULL "
+            + "AND e.startsAt < :end AND e.endsAt >= :start ORDER BY e.startsAt ASC, e.id ASC")
+    org.springframework.data.domain.Slice<Event> findAgendaEvents(@Param("ownerId") UUID ownerId,
+            @Param("start") Instant start, @Param("end") Instant end, Pageable pageable);
+
 	@Query("SELECT e FROM Event e WHERE e.calendar.owner.id = :ownerId "
 			+ "AND ((:archived = true AND e.archivedAt IS NOT NULL) OR (:archived = false AND e.archivedAt IS NULL)) "
 			+ "AND ((:status = 'upcoming' AND e.endsAt >= :now) OR (:status = 'past' AND e.endsAt < :now) OR :status = 'all') "
