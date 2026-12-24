@@ -1,0 +1,45 @@
+<section class="schedule-card">
+    <h2>{{ dayLabel() }}</h2>
+    <p class="context-subtitle">Your schedule around this deadline</p>
+    @if (!date()) {
+        <div class="schedule-empty">
+            <span class="empty-calendar-icon" aria-hidden="true">◷</span>
+            <p>Choose a deadline to preview that day's schedule.</p>
+        </div>
+    } @else if (scheduleLoading()) {
+        <p class="schedule-message" role="status">Loading schedule…</p>
+    } @else if (scheduleError()) {
+        <p class="schedule-message" role="alert">
+            Could not load the schedule.
+            <button type="button" class="schedule-retry" (click)="retrySchedule()">Retry</button>
+        </p>
+    } @else if (schedulePreview(); as preview) {
+        <div class="schedule-list">
+            @for (item of rows(); track item.type + item.id) {
+                @if (item.type === 'draft') {
+                    <div class="schedule-deadline">
+                        <span class="schedule-dot" aria-hidden="true"></span>
+                        <span>This task</span>
+                        <strong>{{ time() || 'End of day' }}</strong>
+                    </div>
+                } @else {
+                    <a
+                        class="schedule-item"
+                        [class.schedule-event]="item.type === 'event'"
+                        [routerLink]="[item.type === 'task' ? '/tasks' : '/events', item.id]"
+                    >
+                        <span class="schedule-dot" aria-hidden="true"></span>
+                        <span>{{ item.name }}</span>
+                        <small>{{ item.time ?? 'Continues' }}</small>
+                    </a>
+                }
+            }
+            @if (!preview.total) {
+                <p class="schedule-message">No other tasks or events on this day.</p>
+            }
+        </div>
+        <a class="schedule-count" routerLink="/agenda" [queryParams]="{ date: date() }">
+            View full agenda · {{ preview.total }} other items →
+        </a>
+    }
+</section>

@@ -103,6 +103,10 @@ export class EventFormPage {
     constructor() {
         const eventId = this.route.snapshot.paramMap.get('eventId');
         if (eventId) this.loadEvent(eventId);
+        else {
+            const name = this.route.snapshot.queryParamMap?.get('name')?.trim().slice(0, 120);
+            if (name) this.form.controls.name.setValue(name);
+        }
     }
 
     protected get links(): FormArray<EventLinkGroup> {
