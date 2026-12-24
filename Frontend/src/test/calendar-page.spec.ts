@@ -9,6 +9,10 @@ describe('CalendarPage', () => {
         const params = new BehaviorSubject(convertToParamMap({ month: '2030-01' }));
         const getRange = vi.fn(() =>
             of({
+                spans: [
+                    { id: 'long', name: 'Project month', start: '2030-01-01', end: '2030-01-31' },
+                    { id: 'overlap', name: 'Workshop', start: '2030-01-08', end: '2030-01-10' },
+                ],
                 summary: {
                     date: '2030-01-15',
                     tasks: 3,
@@ -74,8 +78,14 @@ describe('CalendarPage', () => {
         fixture.detectChanges();
         expect(getRange).toHaveBeenCalledOnce();
         expect(getRange).toHaveBeenCalledWith('2029-12-31', 35);
+        const spans = fixture.nativeElement.querySelectorAll(
+            '.event-span',
+        ) as NodeListOf<HTMLElement>;
+        expect(spans.length).toBe(6);
+        expect(fixture.nativeElement.querySelectorAll('.event-span.span-start').length).toBe(2);
+        expect(fixture.nativeElement.querySelectorAll('.event-span.span-end').length).toBe(2);
         const day = fixture.nativeElement.querySelector(
-            '[aria-label*="5 items"]',
+            '[aria-label*="6 items"]',
         ) as HTMLAnchorElement;
         expect(day.textContent).toContain('Viva');
         expect(day.textContent).toContain('+2 more');

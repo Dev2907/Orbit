@@ -18,6 +18,7 @@ import com.orbit.backend.repository.TaskRepository;
 import com.orbit.backend.repository.TaskTagRepository;
 import com.orbit.backend.repository.UserRepository;
 import com.orbit.backend.service.EventArchiveService;
+import com.orbit.backend.service.CalendarViewService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -48,8 +49,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 class TaskControllerIntegrationTests {
+	@Autowired
+	private CalendarViewService calendarViewService;
 
 	private static final String PASSWORD = "orbit-task-integration-password";
+
+    @Test
+    void calendarReusesGridEntriesForTodayWithoutAnotherQuery() {
+        User user = createUser();
+        OrbitCalendar calendar = createCalendar(user);
+        var today = Instant.now().atZone(java.time.ZoneId.of("Asia/Kolkata")).toLocalDate();
+        Instant deadline = today.atStartOfDay(java.time.ZoneId.of("Asia/Kolkata")).plusHours(12).toInstant();
+        taskRepository.save(new Task(calendar, user, null, "Today", null, deadline, null, 2, false));
+        entityManager.flush();
+        var stats = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        boolean wasEnabled = stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        try {
+            stats.clear();
+            var result = calendarViewService.getRange(user, today, 7);
+            assertEquals(1, result.summary().todayItems().size());
+            assertEquals(4, stats.getPrepareStatementCount());
+        } finally {
+            stats.setStatisticsEnabled(wasEnabled);
+        }
+    }
 
     @Test
     void calendarSummaryUsesLiveOwnedSchedule() throws Exception {
@@ -107,10 +131,13 @@ class TaskControllerIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.days.length()").value(1))
                 .andExpect(jsonPath("$.days[0].date").value("2030-01-15"))
-                .andExpect(jsonPath("$.days[0].total").value(5))
+                .andExpect(jsonPath("$.days[0].total").value(4))
                 .andExpect(jsonPath("$.days[0].items.length()").value(3))
-                .andExpect(jsonPath("$.days[0].items[0].name").value("Overnight"))
-                .andExpect(jsonPath("$.days[0].items[0].time").doesNotExist());
+                .andExpect(jsonPath("$.days[0].items[0].name").value("Task 0"))
+                .andExpect(jsonPath("$.spans.length()").value(1))
+                .andExpect(jsonPath("$.spans[0].name").value("Overnight"))
+                .andExpect(jsonPath("$.spans[0].start").value("2030-01-14"))
+                .andExpect(jsonPath("$.spans[0].end").value("2030-01-15"));
         mockMvc.perform(get("/api/calendar").header("Authorization", "Bearer " + token)
                 .param("start", "2030-01-15").param("days", "43"))
                 .andExpect(status().isBadRequest());

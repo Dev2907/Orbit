@@ -4,7 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-public record CalendarViewResponse(List<Day> days, Summary summary) {
+public record CalendarViewResponse(List<Day> days, List<Span> spans, Summary summary) {
+    public record Span(UUID id, String name, LocalDate start, LocalDate end) {}
     public record Day(LocalDate date, long total, List<Item> items) {}
 
     public record Item(UUID id, String name, String type, String time, String status, Integer priority) {}

@@ -6,6 +6,7 @@ import { dateKey, parseDateKey, shiftDate } from '../shared/calendar-date';
 import {
     CalendarApiService,
     CalendarDay,
+    CalendarSpan,
     CalendarSummary,
     CalendarUpcoming,
 } from './calendar-api.service';
@@ -37,6 +38,7 @@ export class CalendarPage {
     protected readonly loading = signal(false);
     protected readonly error = signal(false);
     private readonly entries = signal<CalendarDay[]>([]);
+    private readonly spans = signal<CalendarSpan[]>([]);
     protected readonly summary = signal<CalendarSummary | null>(null);
     protected readonly captureDraft = signal('');
     protected readonly summaryDate = computed(() => {
@@ -82,7 +84,49 @@ export class CalendarPage {
                 inMonth: date.slice(0, 7) === this.month().slice(0, 7),
                 items: entry?.items ?? [],
                 total: entry?.total ?? 0,
+                spanCount: this.spans().filter((span) => span.start <= date && date <= span.end)
+                    .length,
             };
+        });
+    });
+    protected readonly weeks = computed(() => {
+        const days = this.days();
+        const spans = this.spans();
+        return Array.from({ length: days.length / 7 }, (_, index) => {
+            const week = days.slice(index * 7, index * 7 + 7);
+            const segments = spans
+                .flatMap((span) => {
+                    const covered = week
+                        .map((day, column) => ({ day, column }))
+                        .filter(({ day }) => day.date >= span.start && day.date <= span.end);
+                    if (!covered.length) return [];
+                    const first = covered[0];
+                    const last = covered[covered.length - 1];
+                    return [
+                        {
+                            ...span,
+                            column: first.column + 1,
+                            endColumn: last.column + 2,
+                            startsHere: first.day.date === span.start,
+                            endsHere: last.day.date === span.end,
+                            lane: 0,
+                        },
+                    ];
+                })
+                .sort(
+                    (a, b) =>
+                        a.column - b.column ||
+                        b.endColumn - a.endColumn ||
+                        a.id.localeCompare(b.id),
+                );
+            const laneEnds: number[] = [];
+            for (const segment of segments) {
+                let lane = laneEnds.findIndex((end) => end <= segment.column);
+                if (lane === -1) lane = laneEnds.length;
+                laneEnds[lane] = segment.endColumn;
+                segment.lane = lane;
+            }
+            return { days: week, segments, lanes: laneEnds.length };
         });
     });
 
@@ -93,6 +137,7 @@ export class CalendarPage {
                     this.loading.set(true);
                     this.error.set(false);
                     this.entries.set([]);
+                    this.spans.set([]);
                     this.summary.set(null);
                     return this.api.getRange(start, days).pipe(
                         catchError(() => {
@@ -106,6 +151,7 @@ export class CalendarPage {
             )
             .subscribe((result) => {
                 this.entries.set(result.days);
+                this.spans.set(result.spans ?? []);
                 this.summary.set(result.summary);
             });
     }

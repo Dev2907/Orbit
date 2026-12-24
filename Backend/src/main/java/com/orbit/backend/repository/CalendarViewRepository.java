@@ -9,6 +9,19 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class CalendarViewRepository {
+    // Local dates use an exclusive end so an event ending at midnight stays on the previous day.
+    private static final String EVENT_DATES = """
+            event_dates AS (
+                SELECT e.id, e.name, e.starts_at, e.ends_at,
+                       CAST(e.starts_at AT TIME ZONE CAST(:zone AS text) AS date) AS start_day,
+                       CAST((e.ends_at - interval '1 microsecond') AT TIME ZONE CAST(:zone AS text) AS date) AS end_day
+                FROM events e JOIN calendars c ON c.id = e.calendar_id
+                WHERE c.owner_user_id = :ownerId AND e.archived_at IS NULL
+                  AND e.starts_at < (CAST(CAST(:start AS date) + CAST(:days AS integer) AS timestamp) AT TIME ZONE CAST(:zone AS text))
+                  AND e.ends_at > (CAST(CAST(:start AS date) AS timestamp) AT TIME ZONE CAST(:zone AS text))
+            )
+            """;
+
     private final EntityManager entityManager;
 
     public CalendarViewRepository(EntityManager entityManager) {
@@ -16,9 +29,9 @@ public class CalendarViewRepository {
     }
 
     /** Return up to three entries per day, with the total for each day. */
-    public List<?> findDays(UUID ownerId, LocalDate start, int days, String zone) {
-        return entityManager.createNativeQuery("""
-                WITH days AS (
+    public List<?> findDays(UUID ownerId, LocalDate start, int days, String zone, boolean includeMultiDay) {
+        return entityManager.createNativeQuery("WITH " + EVENT_DATES + """
+                , days AS (
                     SELECT CAST(:start AS date) + n AS day
                     FROM generate_series(0, CAST(:days AS integer) - 1) AS n
                 ), items AS (
@@ -32,10 +45,9 @@ public class CalendarViewRepository {
                     UNION ALL
                     SELECT d.day, e.id, e.name, 'event', e.starts_at, NULL, NULL
                     FROM days d
-                    JOIN events e ON e.starts_at < (CAST(d.day + 1 AS timestamp) AT TIME ZONE CAST(:zone AS text))
+                    JOIN event_dates e ON e.starts_at < (CAST(d.day + 1 AS timestamp) AT TIME ZONE CAST(:zone AS text))
                         AND e.ends_at > (CAST(d.day AS timestamp) AT TIME ZONE CAST(:zone AS text))
-                    JOIN calendars c ON c.id = e.calendar_id
-                    WHERE c.owner_user_id = :ownerId AND e.archived_at IS NULL
+                    WHERE :includeMultiDay OR e.start_day = e.end_day
                 ), ranked AS (
                     SELECT *, ROW_NUMBER() OVER (PARTITION BY day ORDER BY item_time, type, id) AS position,
                            COUNT(*) OVER (PARTITION BY day) AS total
@@ -51,21 +63,39 @@ public class CalendarViewRepository {
                 .setParameter("days", days)
                 .setParameter("zone", zone)
                 .setParameter("ownerId", ownerId)
+                .setParameter("includeMultiDay", includeMultiDay)
                 .getResultList();
+    }
+
+    /** Return each multi-day event once, with inclusive local date boundaries. */
+    public List<?> findSpans(UUID ownerId, LocalDate start, int days, String zone) {
+        return entityManager.createNativeQuery("WITH " + EVENT_DATES + """
+                SELECT id, name, start_day, end_day
+                FROM event_dates
+                WHERE start_day < end_day
+                ORDER BY starts_at, id
+                """)
+                .setParameter("ownerId", ownerId).setParameter("start", start).setParameter("days", days)
+                .setParameter("zone", zone).getResultList();
     }
 
     public Object[] countToday(UUID ownerId, Instant start, Instant end, Instant now, Instant soonEnd) {
         return (Object[]) entityManager.createNativeQuery("""
                 SELECT
-                  (SELECT COUNT(*) FROM tasks t JOIN calendars c ON c.id = t.calendar_id
-                   WHERE c.owner_user_id = :ownerId AND t.archived_at IS NULL
-                     AND t.deadline_at >= :start AND t.deadline_at < :end),
+                  counts.today_tasks,
                   (SELECT COUNT(*) FROM events e JOIN calendars c ON c.id = e.calendar_id
                    WHERE c.owner_user_id = :ownerId AND e.archived_at IS NULL
                      AND e.starts_at < :end AND e.ends_at > :start),
-                  (SELECT COUNT(*) FROM tasks t JOIN calendars c ON c.id = t.calendar_id
-                   WHERE c.owner_user_id = :ownerId AND t.archived_at IS NULL AND t.status = 'OPEN'
-                     AND t.deadline_at >= :now AND t.deadline_at < :soonEnd)
+                  counts.due_soon
+                FROM (
+                    SELECT COUNT(*) FILTER (WHERE t.deadline_at >= :start AND t.deadline_at < :end) AS today_tasks,
+                           COUNT(*) FILTER (WHERE t.status = 'OPEN' AND t.deadline_at >= :now
+                                            AND t.deadline_at < :soonEnd) AS due_soon
+                    FROM tasks t JOIN calendars c ON c.id = t.calendar_id
+                    WHERE c.owner_user_id = :ownerId AND t.archived_at IS NULL
+                      AND t.deadline_at >= LEAST(CAST(:start AS timestamptz), CAST(:now AS timestamptz))
+                      AND t.deadline_at < GREATEST(CAST(:end AS timestamptz), CAST(:soonEnd AS timestamptz))
+                ) counts
                 """)
                 .setParameter("ownerId", ownerId).setParameter("start", start).setParameter("end", end)
                 .setParameter("now", now).setParameter("soonEnd", soonEnd).getSingleResult();

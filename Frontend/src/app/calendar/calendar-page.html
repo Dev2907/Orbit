@@ -30,42 +30,71 @@
             }
 
             <div class="calendar-grid" [attr.aria-busy]="loading()">
-                @for (weekday of weekdays; track weekday) {
-                    <div class="weekday">{{ weekday }}</div>
-                }
-                @for (day of days(); track day.date) {
-                    <a
-                        class="day"
-                        [class.outside-month]="!day.inMonth"
-                        [class.today]="day.date === today"
-                        [routerLink]="['/agenda']"
-                        [queryParams]="{ date: day.date }"
-                        [attr.aria-current]="day.date === today ? 'date' : null"
-                        [attr.aria-label]="day.label + ', ' + day.total + ' items. Open agenda'"
-                    >
-                        <span class="day-number">{{ day.number }}</span>
-                        <div class="day-items">
-                            @for (item of day.items; track item.type + item.id) {
-                                <span
-                                    class="calendar-item"
-                                    [class.event-item]="item.type === 'event'"
-                                >
-                                    <i
-                                        class="dot"
-                                        [class.event-dot]="item.type === 'event'"
-                                        [class.task-dot]="item.type === 'task'"
-                                    ></i>
-                                    <span class="item-time">{{ item.time ?? 'Continues' }}</span>
-                                    <span class="item-name">{{ item.name }}</span>
-                                </span>
-                            }
-                            @if (day.total > day.items.length) {
-                                <span class="more-items">
-                                    +{{ day.total - day.items.length }} more
-                                </span>
-                            }
-                        </div>
-                    </a>
+                <div class="weekdays">
+                    @for (weekday of weekdays; track weekday) {
+                        <div class="weekday">{{ weekday }}</div>
+                    }
+                </div>
+                @for (week of weeks(); track week.days[0].date) {
+                    <div class="calendar-week" [style.--lanes]="week.lanes">
+                        @for (day of week.days; track day.date; let column = $index) {
+                            <a
+                                class="day"
+                                [style.grid-column]="column + 1"
+                                [class.outside-month]="!day.inMonth"
+                                [class.today]="day.date === today"
+                                [routerLink]="['/agenda']"
+                                [queryParams]="{ date: day.date }"
+                                [attr.aria-current]="day.date === today ? 'date' : null"
+                                [attr.aria-label]="
+                                    day.label +
+                                    ', ' +
+                                    (day.total + day.spanCount) +
+                                    ' items. Open agenda'
+                                "
+                            >
+                                <span class="day-number">{{ day.number }}</span>
+                                <div class="day-items">
+                                    @for (item of day.items; track item.type + item.id) {
+                                        <span
+                                            class="calendar-item"
+                                            [class.event-item]="item.type === 'event'"
+                                        >
+                                            <i
+                                                class="dot"
+                                                [class.event-dot]="item.type === 'event'"
+                                                [class.task-dot]="item.type === 'task'"
+                                            ></i>
+                                            <span class="item-time">
+                                                {{ item.time ?? 'Continues' }}
+                                            </span>
+                                            <span class="item-name">{{ item.name }}</span>
+                                        </span>
+                                    }
+                                    @if (day.total > day.items.length) {
+                                        <span class="more-items">
+                                            +{{ day.total - day.items.length }} more
+                                        </span>
+                                    }
+                                </div>
+                            </a>
+                        }
+                        @for (segment of week.segments; track segment.id) {
+                            <a
+                                class="event-span"
+                                [class.span-start]="segment.startsHere"
+                                [class.span-end]="segment.endsHere"
+                                [style.grid-column]="segment.column + ' / ' + segment.endColumn"
+                                [style.--lane]="segment.lane"
+                                [routerLink]="['/events', segment.id]"
+                                [attr.aria-label]="
+                                    segment.name + ', ' + segment.start + ' to ' + segment.end
+                                "
+                            >
+                                <span>{{ segment.name }}</span>
+                            </a>
+                        }
+                    </div>
                 }
             </div>
         </div>
@@ -88,7 +117,9 @@
                     <div
                         class="glance-bar"
                         role="img"
-                        [attr.aria-label]="data.tasks + ' tasks and ' + data.events + ' events today'"
+                        [attr.aria-label]="
+                            data.tasks + ' tasks and ' + data.events + ' events today'
+                        "
                     >
                         @if (data.tasks > 0) {
                             <span class="task-bar" [style.flex-grow]="data.tasks"></span>

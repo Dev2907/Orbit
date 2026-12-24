@@ -37,7 +37,15 @@ export interface CalendarSummary {
 
 export interface CalendarResponse {
     days: CalendarDay[];
+    spans: CalendarSpan[];
     summary: CalendarSummary;
+}
+
+export interface CalendarSpan {
+    id: string;
+    name: string;
+    start: string;
+    end: string;
 }
 
 @Injectable({ providedIn: 'root' })

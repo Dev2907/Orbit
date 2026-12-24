@@ -44,9 +44,35 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .calendar-grid {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 16px 4px;
+    gap: 16px;
 }
+.weekdays, .calendar-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+.calendar-week { --lane-height: 23px; --span-top: 37px; }
+.calendar-week .day, .event-span { grid-row: 1; }
+.calendar-week .day-items { margin-top: calc(var(--lanes) * var(--lane-height)); }
+.event-span {
+    z-index: 1;
+    align-self: start;
+    min-width: 0;
+    height: 20px;
+    margin-top: calc(var(--span-top) + var(--lane) * var(--lane-height));
+    padding: 2px 6px;
+    overflow: hidden;
+    background: #24594f;
+    color: #b7f5e8;
+    font-size: 11px;
+    line-height: 16px;
+    text-decoration: none;
+}
+.event-span span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event-span.span-start { border-radius: 5px 0 0 5px; margin-left: 2px; }
+.event-span.span-end { border-radius: 0 5px 5px 0; margin-right: 2px; }
+.event-span.span-start.span-end { border-radius: 5px; }
+.event-span:hover { background: #307467; }
 .weekday {
     padding: 8px 2px;
     color: #91a3ba;
@@ -218,7 +244,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
     .calendar-header { margin-bottom: 18px; }
     .calendar-header p { font-size: 12px; }
     .month-controls { gap: 2px; }
-    .calendar-grid { gap: 5px 0; }
+    .calendar-grid { gap: 5px; }
+    .weekdays, .calendar-week { gap: 0; }
+    .calendar-week { --lane-height: 14px; --span-top: 27px; }
+    .event-span { height: 12px; padding: 0 3px; font-size: 9px; line-height: 12px; }
     .weekday { font-size: 10px; }
     .day { min-height: 45px; align-items: center; gap: 2px; padding: 4px 1px; background: transparent; }
     .today { background: #1b2c40; }

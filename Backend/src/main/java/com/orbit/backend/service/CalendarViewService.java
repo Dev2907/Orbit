@@ -30,16 +30,25 @@ public class CalendarViewService {
 
     @Transactional(readOnly = true)
     public CalendarViewResponse getRange(User user, LocalDate start, int days) {
-        Map<LocalDate, CalendarViewResponse.Day> entries = loadDays(user.getId(), start, days);
+        Map<LocalDate, CalendarViewResponse.Day> entries = loadDays(user.getId(), start, days, false);
+        List<CalendarViewResponse.Span> spans = new ArrayList<>();
+        for (Object value : repository.findSpans(user.getId(), start, days, zone.getId())) {
+            Object[] row = (Object[]) value;
+            spans.add(new CalendarViewResponse.Span((UUID) row[0], (String) row[1], localDate(row[2]), localDate(row[3])));
+        }
         Instant now = Instant.now();
         LocalDate today = now.atZone(zone).toLocalDate();
         Instant dayStart = today.atStartOfDay(zone).toInstant();
         Instant dayEnd = today.plusDays(1).atStartOfDay(zone).toInstant();
         Object[] counts = repository.countToday(user.getId(), dayStart, dayEnd, now, now.plus(Duration.ofHours(24)));
-        var todayEntry = entries.get(today);
-        if (todayEntry == null && (today.isBefore(start) || !today.isBefore(start.plusDays(days)))) {
-            todayEntry = loadDays(user.getId(), today, 1).get(today);
-        }
+        // The grid already contains today's entries unless it omitted a multi-day event
+        // or today lies outside the requested range.
+        boolean todayInRange = !today.isBefore(start) && today.isBefore(start.plusDays(days));
+        boolean hasTodaySpan = spans.stream().anyMatch(span ->
+                !today.isBefore(span.start()) && !today.isAfter(span.end()));
+        var todayEntry = todayInRange && !hasTodaySpan
+                ? entries.get(today)
+                : loadDays(user.getId(), today, 1, true).get(today);
         List<CalendarViewResponse.Upcoming> upcoming = new ArrayList<>();
         for (Object value : repository.findUpcoming(user.getId(), now, now.plus(Duration.ofDays(7)), zone.getId())) {
             Object[] row = (Object[]) value;
@@ -49,12 +58,12 @@ public class CalendarViewService {
         var summary = new CalendarViewResponse.Summary(today, ((Number) counts[0]).longValue(),
                 ((Number) counts[1]).longValue(), ((Number) counts[2]).longValue(),
                 todayEntry == null ? List.of() : todayEntry.items(), upcoming);
-        return new CalendarViewResponse(entries.values().stream().toList(), summary);
+        return new CalendarViewResponse(entries.values().stream().toList(), spans, summary);
     }
 
-    private Map<LocalDate, CalendarViewResponse.Day> loadDays(UUID ownerId, LocalDate start, int days) {
+    private Map<LocalDate, CalendarViewResponse.Day> loadDays(UUID ownerId, LocalDate start, int days, boolean includeMultiDay) {
         var entries = new LinkedHashMap<LocalDate, CalendarViewResponse.Day>();
-        for (Object value : repository.findDays(ownerId, start, days, zone.getId())) {
+        for (Object value : repository.findDays(ownerId, start, days, zone.getId(), includeMultiDay)) {
             Object[] row = (Object[]) value;
             LocalDate day = localDate(row[0]);
             var entry = entries.computeIfAbsent(day, key ->
