@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TaskFormPage } from '../app/tasks/task-form/task-form';
 import { TaskApiService } from '../app/tasks/task-api.service';
 import { TaskResponse } from '../app/tasks/task-create-request';
 import { EventApiService } from '../app/events/event-api.service';
+import { CalendarApiService } from '../app/calendar/calendar-api.service';
 import { of, throwError } from 'rxjs';
 
 describe('TaskFormPage', () => {
@@ -25,21 +27,89 @@ describe('TaskFormPage', () => {
     };
     let createTask: ReturnType<typeof vi.fn>;
     let searchSelectableEvents: ReturnType<typeof vi.fn>;
+    let getDayPreview: ReturnType<typeof vi.fn>;
+    let getTask: ReturnType<typeof vi.fn>;
 
     beforeEach(async () => {
         createTask = vi.fn(() => of(savedTask));
+        getTask = vi.fn((id: string) => of({ ...savedTask, id, name: `Task ${id}` }));
         searchSelectableEvents = vi.fn(() => of([]));
+        getDayPreview = vi.fn((date: string) =>
+            of({
+                date,
+                total: 1,
+                items: [{ id: 'event-1', name: 'Viva', type: 'event', time: '10:00' }],
+            }),
+        );
         await TestBed.configureTestingModule({
             imports: [TaskFormPage],
             providers: [
                 provideRouter([]),
                 { provide: EventApiService, useValue: { searchSelectableEvents } },
+                { provide: CalendarApiService, useValue: { getDayPreview } },
                 {
                     provide: TaskApiService,
-                    useValue: { getTags: () => of(['Exam', 'Study', 'Project']), createTask },
+                    useValue: {
+                        getTags: () => of(['Exam', 'Study', 'Project']),
+                        createTask,
+                        getTask,
+                    },
                 },
             ],
         }).compileComponents();
+    });
+
+    it('opens a different task from the schedule when the form route is reused', async () => {
+        getDayPreview.mockReturnValue(
+            of({
+                date: '2030-01-15',
+                total: 1,
+                items: [{ id: 'task-2', name: 'Other task', type: 'task', time: '10:00' }],
+            }),
+        );
+        TestBed.inject(Router).resetConfig([{ path: 'tasks/:taskId', component: TaskFormPage }]);
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl('/tasks/task-1', TaskFormPage);
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        const link = harness.routeNativeElement?.querySelector(
+            '.schedule-item',
+        ) as HTMLAnchorElement;
+        expect(link.getAttribute('href')).toBe('/tasks/task-2');
+        link.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(TestBed.inject(Router).url).toBe('/tasks/task-2');
+        expect(getTask).toHaveBeenLastCalledWith('task-2');
+        expect(
+            (harness.routeNativeElement?.querySelector('#task-name') as HTMLInputElement).value,
+        ).toBe('Task task-2');
+    });
+
+    it('previews the selected deadline day without reloading when only the time changes', async () => {
+        const fixture = TestBed.createComponent(TaskFormPage);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(getDayPreview).not.toHaveBeenCalled();
+        const date = fixture.nativeElement.querySelector('#task-deadline') as HTMLInputElement;
+        date.value = '2030-01-15';
+        date.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(getDayPreview).toHaveBeenCalledWith('2030-01-15', null);
+        expect(fixture.nativeElement.querySelector('.schedule-item')?.textContent).toContain(
+            'Viva',
+        );
+        const time = fixture.nativeElement.querySelector('#task-deadline-time') as HTMLInputElement;
+        time.value = '14:30';
+        time.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(getDayPreview).toHaveBeenCalledTimes(1);
+        expect(fixture.nativeElement.querySelector('.schedule-deadline')?.textContent).toContain(
+            '14:30',
+        );
     });
 
     it('requires a task name before sending a request', () => {

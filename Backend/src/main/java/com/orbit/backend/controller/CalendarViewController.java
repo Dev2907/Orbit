@@ -4,6 +4,7 @@ import com.orbit.backend.dto.CalendarViewResponse;
 import com.orbit.backend.service.AuthorizationService;
 import com.orbit.backend.service.CalendarViewService;
 import java.time.LocalDate;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,5 +29,11 @@ public class CalendarViewController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Calendar range must be 1–42 days");
         }
         return calendar.getRange(authorization.requireCurrentUser(), start, days);
+    }
+
+    @GetMapping("/day-preview")
+    public CalendarViewResponse.DayPreview dayPreview(@RequestParam LocalDate date,
+            @RequestParam(required = false) UUID excludeTaskId) {
+        return calendar.getDayPreview(authorization.requireCurrentUser(), date, excludeTaskId);
     }
 }

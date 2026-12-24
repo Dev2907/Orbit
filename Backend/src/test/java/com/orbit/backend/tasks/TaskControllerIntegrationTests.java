@@ -55,6 +55,29 @@ class TaskControllerIntegrationTests {
 	private static final String PASSWORD = "orbit-task-integration-password";
 
     @Test
+    void dayPreviewExcludesEditedTaskAndOtherUsers() throws Exception {
+        User user = createUser();
+        String token = accessToken(login(user));
+        OrbitCalendar calendar = createCalendar(user);
+        Instant start = Instant.parse("2030-01-14T18:30:00Z");
+        Task edited = taskRepository.saveAndFlush(new Task(calendar, user, null, "Editing", null,
+                start.plusSeconds(3600), null, 2, false));
+        taskRepository.save(new Task(calendar, user, null, "Study", null, start.plusSeconds(7200), null, 2, false));
+        eventRepository.save(new Event(calendar, user, "Viva", null, start.minusSeconds(3600), start.plusSeconds(3600), null));
+        User other = createUser();
+        taskRepository.save(new Task(createCalendar(other), other, null, "Private", null, start.plusSeconds(60), null, 2, false));
+
+        mockMvc.perform(get("/api/calendar/day-preview").header("Authorization", "Bearer " + token)
+                .param("date", "2030-01-15"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3));
+        mockMvc.perform(get("/api/calendar/day-preview").header("Authorization", "Bearer " + token)
+                .param("date", "2030-01-15").param("excludeTaskId", edited.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].name").value("Viva"))
+                .andExpect(jsonPath("$.items[1].name").value("Study"));
+    }
+
+    @Test
     void calendarReusesGridEntriesForTodayWithoutAnotherQuery() {
         User user = createUser();
         OrbitCalendar calendar = createCalendar(user);

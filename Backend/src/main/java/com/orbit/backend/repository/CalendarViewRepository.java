@@ -79,6 +79,31 @@ public class CalendarViewRepository {
                 .setParameter("zone", zone).getResultList();
     }
 
+    /** Return a compact schedule preview without loading tags or linked records. */
+    public List<?> findDayPreview(UUID ownerId, Instant start, Instant end, String zone, UUID excludedTask) {
+        return entityManager.createNativeQuery("""
+                WITH items AS (
+                    SELECT t.id, t.name, 'task' AS type, t.deadline_at AS item_time
+                    FROM tasks t JOIN calendars c ON c.id = t.calendar_id
+                    WHERE c.owner_user_id = :ownerId AND t.archived_at IS NULL
+                      AND t.deadline_at >= :start AND t.deadline_at < :end
+                      AND (CAST(:excludedTask AS uuid) IS NULL OR t.id <> CAST(:excludedTask AS uuid))
+                    UNION ALL
+                    SELECT e.id, e.name, 'event', e.starts_at
+                    FROM events e JOIN calendars c ON c.id = e.calendar_id
+                    WHERE c.owner_user_id = :ownerId AND e.archived_at IS NULL
+                      AND e.starts_at < :end AND e.ends_at > :start
+                )
+                SELECT id, name, type,
+                       CASE WHEN item_time < :start THEN NULL
+                            ELSE to_char(item_time AT TIME ZONE CAST(:zone AS text), 'HH24:MI') END,
+                       COUNT(*) OVER () AS total
+                FROM items ORDER BY item_time, type, id LIMIT 5
+                """)
+                .setParameter("ownerId", ownerId).setParameter("start", start).setParameter("end", end)
+                .setParameter("zone", zone).setParameter("excludedTask", excludedTask).getResultList();
+    }
+
     public Object[] countToday(UUID ownerId, Instant start, Instant end, Instant now, Instant soonEnd) {
         return (Object[]) entityManager.createNativeQuery("""
                 SELECT

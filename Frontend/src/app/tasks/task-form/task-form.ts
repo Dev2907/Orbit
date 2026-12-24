@@ -8,11 +8,21 @@ import { TaskCreateRequest, TaskPriority, TaskResponse } from '../task-create-re
 import { TaskApiService } from '../task-api.service';
 import { EventApiService } from '../../events/event-api.service';
 import { EventOption } from '../../events/event-option';
-import { catchError, distinctUntilChanged, finalize, of, Subject, switchMap, timer } from 'rxjs';
+import { TaskSchedulePreview } from './task-schedule-preview/task-schedule-preview';
+import {
+    catchError,
+    distinctUntilChanged,
+    finalize,
+    map,
+    of,
+    Subject,
+    switchMap,
+    timer,
+} from 'rxjs';
 
 @Component({
     selector: 'orbit-task-form',
-    imports: [ReactiveFormsModule, RouterLink],
+    imports: [ReactiveFormsModule, RouterLink, TaskSchedulePreview],
     styleUrl: './task-form.css',
     templateUrl: './task-form.html',
 })
@@ -23,6 +33,8 @@ export class TaskFormPage {
     private readonly taskApi = inject(TaskApiService);
     private readonly eventApi = inject(EventApiService);
     protected readonly saving = signal(false);
+    private readonly taskLoading = signal(false);
+    private readonly taskLoadFailed = signal(false);
     protected readonly saveError = signal('');
     protected readonly createdTask = signal<TaskResponse | null>(null);
     protected readonly deleting = signal(false);
@@ -95,6 +107,8 @@ export class TaskFormPage {
         this.formChanges();
         return (
             !this.saving() &&
+            !this.taskLoading() &&
+            !this.taskLoadFailed() &&
             this.form.valid &&
             Boolean(this.form.controls.name.value.trim()) &&
             this.isDirty()
@@ -138,9 +152,31 @@ export class TaskFormPage {
             )
             .subscribe((events) => this.availableEvents.set(events));
 
-        const taskId = this.route.snapshot.paramMap.get('taskId');
-        if (taskId) this.loadTask(taskId);
-        else {
+        this.route.paramMap
+            .pipe(
+                map((params) => params.get('taskId')),
+                distinctUntilChanged(),
+                switchMap((taskId) => {
+                    if (!taskId) return of(null);
+                    this.taskLoading.set(true);
+                    this.taskLoadFailed.set(false);
+                    this.saveError.set('');
+                    this.createdTask.set(null);
+                    return this.taskApi.getTask(taskId).pipe(
+                        catchError(() => {
+                            this.taskLoadFailed.set(true);
+                            this.saveError.set('Could not load this task. Please try again.');
+                            return of(null);
+                        }),
+                        finalize(() => this.taskLoading.set(false)),
+                    );
+                }),
+                takeUntilDestroyed(),
+            )
+            .subscribe((task) => {
+                if (task) this.populateTask(task);
+            });
+        if (!this.route.snapshot.paramMap.get('taskId')) {
             const name = this.route.snapshot.queryParamMap?.get('name')?.trim().slice(0, 120);
             if (name) this.form.controls.name.setValue(name);
         }
@@ -237,17 +273,6 @@ export class TaskFormPage {
         }).format(new Date(value));
     }
 
-    protected get deadlineDay(): string {
-        const deadline = this.form.controls.deadline.value;
-        return deadline
-            ? new Intl.DateTimeFormat(undefined, {
-                  weekday: 'long',
-                  month: 'short',
-                  day: 'numeric',
-              }).format(this.deadlineDateValue(deadline))
-            : 'No deadline set';
-    }
-
     protected get reminderTime(): string {
         const deadline = this.form.controls.deadline.value;
         const minutes = this.form.controls.remindBeforeMinutes.value;
@@ -301,7 +326,7 @@ export class TaskFormPage {
 
     /** Create or update the task after validating the form. */
     protected saveTask(): void {
-        if (this.saving()) return;
+        if (this.saving() || this.taskLoading() || this.taskLoadFailed()) return;
         this.form.markAllAsTouched();
         this.form.controls.name.setValue(this.form.controls.name.value.trim());
         if (this.form.invalid || !this.isDirty()) return;
@@ -329,13 +354,6 @@ export class TaskFormPage {
                 this.saving.set(false);
                 this.saveError.set(this.getSaveError(error));
             },
-        });
-    }
-
-    private loadTask(taskId: string): void {
-        this.taskApi.getTask(taskId).subscribe({
-            next: (task) => this.populateTask(task),
-            error: (error: unknown) => this.saveError.set(this.getSaveError(error)),
         });
     }
 

@@ -48,9 +48,21 @@ export interface CalendarSpan {
     end: string;
 }
 
+export interface CalendarDayPreview {
+    date: string;
+    total: number;
+    items: { id: string; name: string; type: 'task' | 'event'; time: string | null }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class CalendarApiService {
     private readonly http = inject(HttpClient);
+
+    getDayPreview(date: string, excludeTaskId: string | null): Observable<CalendarDayPreview> {
+        let params = new HttpParams().set('date', date);
+        if (excludeTaskId) params = params.set('excludeTaskId', excludeTaskId);
+        return this.http.get<CalendarDayPreview>('/api/calendar/day-preview', { params });
+    }
 
     getRange(start: string, days: number): Observable<CalendarResponse> {
         const params = new HttpParams().set('start', start).set('days', days);

@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.UUID;
 
 public record CalendarViewResponse(List<Day> days, List<Span> spans, Summary summary) {
+    public record DayPreview(LocalDate date, long total, List<PreviewItem> items) {}
+
+    public record PreviewItem(UUID id, String name, String type, String time) {}
     public record Span(UUID id, String name, LocalDate start, LocalDate end) {}
     public record Day(LocalDate date, long total, List<Item> items) {}
 

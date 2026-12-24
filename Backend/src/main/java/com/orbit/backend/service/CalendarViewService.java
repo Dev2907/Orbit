@@ -29,6 +29,21 @@ public class CalendarViewService {
     }
 
     @Transactional(readOnly = true)
+    public CalendarViewResponse.DayPreview getDayPreview(User user, LocalDate date, UUID excludedTask) {
+        Instant start = date.atStartOfDay(zone).toInstant();
+        Instant end = date.plusDays(1).atStartOfDay(zone).toInstant();
+        List<CalendarViewResponse.PreviewItem> items = new ArrayList<>();
+        long total = 0;
+        for (Object value : repository.findDayPreview(user.getId(), start, end, zone.getId(), excludedTask)) {
+            Object[] row = (Object[]) value;
+            items.add(new CalendarViewResponse.PreviewItem((UUID) row[0], (String) row[1],
+                    (String) row[2], (String) row[3]));
+            total = ((Number) row[4]).longValue();
+        }
+        return new CalendarViewResponse.DayPreview(date, total, items);
+    }
+
+    @Transactional(readOnly = true)
     public CalendarViewResponse getRange(User user, LocalDate start, int days) {
         Map<LocalDate, CalendarViewResponse.Day> entries = loadDays(user.getId(), start, days, false);
         List<CalendarViewResponse.Span> spans = new ArrayList<>();
