@@ -185,6 +185,10 @@ CREATE INDEX idx_reminder_jobs_claim_expiry ON reminder_jobs (lease_expires_at)
 CREATE INDEX idx_reminder_jobs_user ON reminder_jobs (user_id);
 CREATE INDEX idx_reminder_jobs_task ON reminder_jobs (task_id) WHERE task_id IS NOT NULL;
 CREATE INDEX idx_reminder_jobs_event ON reminder_jobs (event_id) WHERE event_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_reminder_jobs_active_task ON reminder_jobs (task_id)
+    WHERE task_id IS NOT NULL AND status IN ('PENDING', 'CLAIMED');
+CREATE UNIQUE INDEX idx_reminder_jobs_active_event ON reminder_jobs (event_id)
+    WHERE event_id IS NOT NULL AND status IN ('PENDING', 'CLAIMED');
 
 CREATE TABLE notifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

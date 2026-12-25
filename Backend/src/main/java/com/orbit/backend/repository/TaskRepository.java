@@ -1,16 +1,26 @@
 package com.orbit.backend.repository;
 
-import com.orbit.backend.entity.Task;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.time.Instant;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.orbit.backend.entity.Task;
+
+import jakarta.persistence.LockModeType;
 
 public interface TaskRepository extends JpaRepository<Task, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Task t WHERE t.id = :id")
+    Task lockForReminder(@Param("id") UUID id);
+
     @Query("SELECT t FROM Task t WHERE t.calendar.owner.id = :ownerId AND t.archivedAt IS NULL "
             + "AND t.deadline >= :start AND t.deadline < :end ORDER BY t.deadline ASC, t.id ASC")
     org.springframework.data.domain.Slice<Task> findAgendaTasks(@Param("ownerId") UUID ownerId,

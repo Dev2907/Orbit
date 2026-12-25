@@ -50,6 +50,7 @@ public class TaskService {
 	private final TagRepository tagRepository;
 	private final TaskTagRepository taskTagRepository;
 	private final EventRepository eventRepository;
+	private final ReminderJobService reminderJobService;
 
 	public TaskService(
 			OrbitCalendarRepository calendarRepository,
@@ -59,6 +60,7 @@ public class TaskService {
 			TagRepository tagRepository,
 			TaskTagRepository taskTagRepository,
 			EventRepository eventRepository,
+			ReminderJobService reminderJobService,
 			@Value("${orbit.calendar.time-zone:Asia/Kolkata}") String configuredTimeZone) {
 		this.calendarRepository = calendarRepository;
 		this.membershipRepository = membershipRepository;
@@ -67,6 +69,7 @@ public class TaskService {
 		this.tagRepository = tagRepository;
 		this.taskTagRepository = taskTagRepository;
 		this.eventRepository = eventRepository;
+		this.reminderJobService = reminderJobService;
 		this.applicationZone = ZoneId.of(configuredTimeZone);
 	}
 
@@ -90,6 +93,7 @@ public class TaskService {
 				request.remindBeforeMinutes(),
 				request.priority(),
 				request.completed()));
+		reminderJobService.syncTask(task);
 
 		List<TaskLink> links = request.links().stream()
 				.map(link -> new TaskLink(task, link.label(), link.url()))
@@ -151,6 +155,7 @@ public class TaskService {
 				request.priority(),
 				request.completed());
 		taskRepository.saveAndFlush(task);
+		reminderJobService.syncTask(task);
 
 		taskLinkRepository.deleteAllByTask_Id(taskId);
 		List<TaskLink> savedLinks = taskLinkRepository.saveAll(request.links().stream()
@@ -248,6 +253,7 @@ public class TaskService {
         Task task = taskRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(taskId, user.getId())
                 .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
         task.archive(java.time.Instant.now());
+        reminderJobService.syncTask(task);
     }
 
     @Transactional
@@ -256,6 +262,7 @@ public class TaskService {
                 .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
         if (task.getArchivedAt() == null) throw new com.orbit.backend.exception.TaskUnavailableException();
         task.restore();
+        reminderJobService.syncTask(task);
     }
 
     @Transactional
@@ -271,6 +278,7 @@ public class TaskService {
                 .orElseThrow(com.orbit.backend.exception.TaskUnavailableException::new);
         task.update(task.getEventId(), task.getName(), task.getDescription(), task.getDeadline(),
                 task.getRemindBeforeMinutes(), task.getPriority(), completed);
+        reminderJobService.syncTask(task);
     }
 
 	private TaskResponse toResponse(Task task, List<String> tagNames, List<TaskLink> links) {
