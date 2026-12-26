@@ -47,6 +47,7 @@ public class EventService {
 	private final EventTagRepository eventTagRepository;
 	private final TagRepository tagRepository;
 	private final TaskRepository taskRepository;
+	private final ReminderJobService reminderJobService;
 	private final ZoneId applicationZone;
 
 	public EventService(
@@ -57,6 +58,7 @@ public class EventService {
 			EventTagRepository eventTagRepository,
 			TagRepository tagRepository,
 			TaskRepository taskRepository,
+			ReminderJobService reminderJobService,
 			@Value("${orbit.calendar.time-zone:Asia/Kolkata}") String configuredTimeZone) {
 		this.calendarRepository = calendarRepository;
 		this.membershipRepository = membershipRepository;
@@ -65,6 +67,7 @@ public class EventService {
 		this.eventTagRepository = eventTagRepository;
 		this.tagRepository = tagRepository;
 		this.taskRepository = taskRepository;
+		this.reminderJobService = reminderJobService;
 		this.applicationZone = ZoneId.of(configuredTimeZone);
 	}
 
@@ -85,6 +88,7 @@ public class EventService {
 				request.startsAt(),
 				request.endsAt(),
 				request.remindBeforeMinutes()));
+		reminderJobService.syncEvent(event);
 
 		List<EventLink> links = request.links().stream()
 				.map(link -> new EventLink(event, link.label(), link.url()))
@@ -142,6 +146,7 @@ public class EventService {
 				request.details() == null || request.details().isBlank() ? null : request.details(),
 				request.startsAt(), request.endsAt(), request.remindBeforeMinutes());
 		eventRepository.saveAndFlush(event);
+		reminderJobService.syncEvent(event);
 
 		eventLinkRepository.deleteAllByEventId(eventId);
 		List<EventLink> savedLinks = eventLinkRepository.saveAll(request.links().stream()
@@ -259,6 +264,7 @@ public class EventService {
 		Event event = eventRepository.findByIdAndCalendar_Owner_IdAndArchivedAtIsNull(eventId, user.getId())
 				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
 		event.archive(Instant.now());
+		reminderJobService.syncEvent(event);
 	}
 
 	@Transactional
@@ -267,6 +273,7 @@ public class EventService {
 				.orElseThrow(com.orbit.backend.exception.EventUnavailableException::new);
 		if (event.getArchivedAt() == null) throw new com.orbit.backend.exception.EventUnavailableException();
 		event.restore();
+		reminderJobService.syncEvent(event);
 	}
 
 	@Transactional

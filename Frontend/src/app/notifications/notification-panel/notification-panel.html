@@ -1,0 +1,64 @@
+<section class="notification-panel" id="orbit-notifications" aria-label="Notifications">
+    <header class="panel-header">
+        <div>
+            <h2>Notifications</h2>
+            <p>Your reminder inbox</p>
+        </div>
+        @if (notificationCount() > 0) {
+            <span class="unread-count">{{ notificationCount() }} pending</span>
+        }
+    </header>
+
+    @if (notificationCount() > 0) {
+        <div class="panel-actions">
+            <button type="button" class="read-all" (click)="clearAll.emit()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 4 4 8-9m-4 9 8-9" /></svg>
+                Clear all
+            </button>
+        </div>
+    }
+
+    @if (error()) {
+        <div class="error-message" role="status">
+            <span>Could not update notifications.</span>
+            <button type="button" (click)="retry.emit()">Retry</button>
+        </div>
+    }
+
+    <div class="notification-list">
+        @if (!loaded() && !error()) {
+            <p class="panel-state" role="status">Loading notifications…</p>
+        } @else if (items().length === 0 && !error()) {
+            <div class="empty-state">
+                <span class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+                </span>
+                <strong>You're all caught up</strong>
+                <p>Your task and event reminders will appear here.</p>
+            </div>
+        }
+        @for (group of groups(); track group.label) {
+            <div class="notification-group">
+                <h3>{{ group.label }}</h3>
+                @for (item of group.items; track item.id) {
+                    <button type="button" class="notification-item"
+                        (click)="selected.emit(item)">
+                        <span class="source-icon" [class.event-icon]="!!item.eventId" aria-hidden="true">
+                            @if (item.taskId) {
+                                <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M3 6l1.5 1.5L7 4M3 12l1.5 1.5L7 10M3 18l1.5 1.5L7 16" /></svg>
+                            } @else {
+                                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18" /></svg>
+                            }
+                        </span>
+                        <span class="item-content">
+                            <span class="item-kind">{{ item.taskId ? 'Task reminder' : 'Event reminder' }}</span>
+                            <span class="item-message">{{ item.message }}</span>
+                            <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'MMM d, h:mm a' }}</time>
+                        </span>
+                        <span class="unread-dot" aria-label="New"></span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</section>

@@ -56,7 +56,7 @@
             <button
                 class="notification-button"
                 type="button"
-                aria-label="Notifications"
+                [attr.aria-label]="notificationCount() ? 'Notifications, ' + notificationCount() + ' pending' : 'Notifications'"
                 aria-haspopup="true"
                 aria-controls="orbit-notifications"
                 [attr.aria-expanded]="openPopover() === 'notifications'"
@@ -65,18 +65,33 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
                 </svg>
+                @if (notificationCount() > 0) {
+                    <span class="notification-badge" aria-hidden="true">{{ notificationCount() > 99 ? '99+' : notificationCount() }}</span>
+                }
             </button>
 
             @if (openPopover() === 'notifications') {
-                <section
-                    class="popover notification-panel"
-                    id="orbit-notifications"
-                    aria-label="Notifications"
-                >
-                    <h2>Notifications</h2>
-                    <p>You're all caught up.</p>
-                </section>
+                <orbit-notification-panel
+                    [items]="notifications()"
+                    [notificationCount]="notificationCount()"
+                    [loaded]="notificationsLoaded()"
+                    [error]="notificationError()"
+                    (selected)="openNotification($event)"
+                    (clearAll)="clearNotifications()"
+                    (retry)="retryNotifications()"
+                />
             }
         </div>
     </div>
 </div>
+
+@if (toast(); as current) {
+    <div class="notification-toast" role="status" aria-live="polite">
+        <div class="toast-content">
+            <strong>{{ current.count > 1 ? current.count + ' new reminders' : 'New reminder' }}</strong>
+            <span>{{ current.item.message }}</span>
+            <button type="button" class="toast-open" (click)="openNotification(current.item)">Open reminder</button>
+        </div>
+        <button type="button" class="toast-dismiss" aria-label="Dismiss reminder alert" (click)="dismissToast()">×</button>
+    </div>
+}

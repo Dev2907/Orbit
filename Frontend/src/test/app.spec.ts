@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { routes } from '../app/app.routes';
 import { AuthStateService } from '../app/auth/auth-state.service';
 import { of } from 'rxjs';
+import { NotificationApi } from '../app/notifications/notification-api';
 
 describe('App', () => {
     beforeEach(async () => {
@@ -11,6 +12,10 @@ describe('App', () => {
             imports: [App],
             providers: [
                 provideRouter(routes),
+                {
+                    provide: NotificationApi,
+                    useValue: { list: () => of({ items: [], notificationCount: 0 }) },
+                },
                 {
                     provide: AuthStateService,
                     useValue: {

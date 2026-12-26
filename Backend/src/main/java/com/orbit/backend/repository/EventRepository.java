@@ -3,17 +3,25 @@ package com.orbit.backend.repository;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.orbit.backend.entity.Event;
 
+import jakarta.persistence.LockModeType;
+
 public interface EventRepository extends JpaRepository<Event, UUID> {
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Event e WHERE e.id = :id")
+    java.util.Optional<Event> lockForReminder(@Param("id") UUID id);
+
     @Query("SELECT e FROM Event e WHERE e.calendar.owner.id = :ownerId AND e.archivedAt IS NULL "
             + "AND e.startsAt < :end AND e.endsAt >= :start ORDER BY e.startsAt ASC, e.id ASC")
     org.springframework.data.domain.Slice<Event> findAgendaEvents(@Param("ownerId") UUID ownerId,

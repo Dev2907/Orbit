@@ -157,3 +157,51 @@ CREATE TABLE event_tags (
 );
 
 CREATE INDEX idx_event_tags_tag ON event_tags (tag_id, event_id);
+
+CREATE TABLE reminder_jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id UUID REFERENCES tasks(id) ON DELETE CASCADE,
+    event_id UUID REFERENCES events(id) ON DELETE CASCADE,
+    scheduled_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'CLAIMED', 'COMPLETED', 'FAILED', 'CANCELLED')),
+    attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+    lease_expires_at TIMESTAMPTZ,
+    lease_token UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_reminder_jobs_source
+        CHECK ((task_id IS NOT NULL) <> (event_id IS NOT NULL)),
+    CONSTRAINT chk_reminder_jobs_lease
+        CHECK ((status = 'CLAIMED' AND lease_expires_at IS NOT NULL AND lease_token IS NOT NULL)
+            OR (status <> 'CLAIMED' AND lease_expires_at IS NULL AND lease_token IS NULL))
+);
+
+CREATE INDEX idx_reminder_jobs_pending ON reminder_jobs (scheduled_at)
+    WHERE status = 'PENDING';
+CREATE INDEX idx_reminder_jobs_claim_expiry ON reminder_jobs (lease_expires_at)
+    WHERE status = 'CLAIMED';
+CREATE INDEX idx_reminder_jobs_user ON reminder_jobs (user_id);
+CREATE INDEX idx_reminder_jobs_task ON reminder_jobs (task_id) WHERE task_id IS NOT NULL;
+CREATE INDEX idx_reminder_jobs_event ON reminder_jobs (event_id) WHERE event_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_reminder_jobs_active_task ON reminder_jobs (task_id, scheduled_at)
+    WHERE task_id IS NOT NULL AND status IN ('PENDING', 'CLAIMED');
+CREATE UNIQUE INDEX idx_reminder_jobs_active_event ON reminder_jobs (event_id)
+    WHERE event_id IS NOT NULL AND status IN ('PENDING', 'CLAIMED');
+
+CREATE TABLE notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reminder_job_id UUID NOT NULL UNIQUE REFERENCES reminder_jobs(id) ON DELETE CASCADE,
+    task_id UUID REFERENCES tasks(id) ON DELETE CASCADE,
+    event_id UUID REFERENCES events(id) ON DELETE CASCADE,
+    message TEXT NOT NULL CHECK (BTRIM(message) <> ''),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_notifications_source
+        CHECK ((task_id IS NOT NULL) <> (event_id IS NOT NULL))
+);
+
+CREATE INDEX idx_notifications_user_created ON notifications (user_id, created_at DESC);
+CREATE INDEX idx_notifications_task ON notifications (task_id) WHERE task_id IS NOT NULL;
+CREATE INDEX idx_notifications_event ON notifications (event_id) WHERE event_id IS NOT NULL;
