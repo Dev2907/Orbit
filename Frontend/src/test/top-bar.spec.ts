@@ -2,12 +2,22 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { routes } from '../app/app.routes';
 import { TopBar } from '../app/layout/top-bar/top-bar';
+import { NotificationApi, NotificationList } from '../app/notifications/notification-api';
+import { Observable, of } from 'rxjs';
+import { vi } from 'vitest';
 
 describe('TopBar', () => {
+    const api = {
+        list: vi.fn((): Observable<NotificationList> => of({ items: [], notificationCount: 0 })),
+        delete: vi.fn(() => of(undefined)),
+        clear: vi.fn(() => of(undefined)),
+    };
     beforeEach(async () => {
+        vi.clearAllMocks();
+        api.list.mockReturnValue(of({ items: [], notificationCount: 0 }));
         await TestBed.configureTestingModule({
             imports: [TopBar],
-            providers: [provideRouter(routes)],
+            providers: [provideRouter(routes), { provide: NotificationApi, useValue: api }],
         }).compileComponents();
     });
 
@@ -54,6 +64,21 @@ describe('TopBar', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('.notification-panel')).toBeNull();
+    });
+
+    it('shows unread notifications and marks one read when opened', async () => {
+        api.list.mockReturnValue(of({
+            items: [{ id: 'n1', taskId: 'task-1', eventId: null, message: 'Task reminder: Study',
+                createdAt: '2030-01-01T10:00:00Z' }],
+            notificationCount: 1,
+        }));
+        const fixture = TestBed.createComponent(TopBar);
+        fixture.detectChanges();
+        (fixture.nativeElement.querySelector('.notification-button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.notification-badge').textContent.trim()).toBe('1');
+        (fixture.nativeElement.querySelector('.notification-item') as HTMLButtonElement).click();
+        expect(api.delete).toHaveBeenCalledWith('n1');
     });
 
     it('shows the search input without storing or submitting its query yet', () => {

@@ -75,7 +75,9 @@ void process(pqxx::connection& db, const std::string& id, const std::string& tok
         JOIN calendars c ON c.id = t.calendar_id AND c.owner_user_id = j.user_id
         WHERE j.id = $1::uuid AND t.archived_at IS NULL
           AND t.status IN ('OPEN', 'IN_PROGRESS')
-          AND j.scheduled_at = t.deadline_at - t.remind_before_minutes * INTERVAL '1 minute'
+          AND (j.scheduled_at = t.deadline_at
+            OR j.scheduled_at = t.deadline_at - INTERVAL '10 minutes'
+            OR j.scheduled_at = t.deadline_at - t.remind_before_minutes * INTERVAL '1 minute')
     )" : R"(
         SELECT e.name FROM reminder_jobs j
         JOIN events e ON e.id = j.event_id

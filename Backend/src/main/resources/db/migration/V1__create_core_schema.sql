@@ -185,7 +185,7 @@ CREATE INDEX idx_reminder_jobs_claim_expiry ON reminder_jobs (lease_expires_at)
 CREATE INDEX idx_reminder_jobs_user ON reminder_jobs (user_id);
 CREATE INDEX idx_reminder_jobs_task ON reminder_jobs (task_id) WHERE task_id IS NOT NULL;
 CREATE INDEX idx_reminder_jobs_event ON reminder_jobs (event_id) WHERE event_id IS NOT NULL;
-CREATE UNIQUE INDEX idx_reminder_jobs_active_task ON reminder_jobs (task_id)
+CREATE UNIQUE INDEX idx_reminder_jobs_active_task ON reminder_jobs (task_id, scheduled_at)
     WHERE task_id IS NOT NULL AND status IN ('PENDING', 'CLAIMED');
 CREATE UNIQUE INDEX idx_reminder_jobs_active_event ON reminder_jobs (event_id)
     WHERE event_id IS NOT NULL AND status IN ('PENDING', 'CLAIMED');
@@ -198,12 +198,10 @@ CREATE TABLE notifications (
     event_id UUID REFERENCES events(id) ON DELETE CASCADE,
     message TEXT NOT NULL CHECK (BTRIM(message) <> ''),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    read_at TIMESTAMPTZ,
     CONSTRAINT chk_notifications_source
         CHECK ((task_id IS NOT NULL) <> (event_id IS NOT NULL))
 );
 
 CREATE INDEX idx_notifications_user_created ON notifications (user_id, created_at DESC);
-CREATE INDEX idx_notifications_unread ON notifications (user_id) WHERE read_at IS NULL;
 CREATE INDEX idx_notifications_task ON notifications (task_id) WHERE task_id IS NOT NULL;
 CREATE INDEX idx_notifications_event ON notifications (event_id) WHERE event_id IS NOT NULL;

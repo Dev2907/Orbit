@@ -1,16 +1,74 @@
-import { Component, ElementRef, HostListener, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, DestroyRef, ElementRef, HostListener, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, merge, of, Subject, switchMap, timer } from 'rxjs';
+import { NotificationApi, OrbitNotification } from '../../notifications/notification-api';
+import { NotificationPanel } from '../../notifications/notification-panel/notification-panel';
 
 type OpenPopover = 'new' | 'notifications' | null;
 
 @Component({
-    imports: [RouterLink],
+    imports: [RouterLink, NotificationPanel],
     selector: 'orbit-top-bar',
     templateUrl: './top-bar.html',
     styleUrl: './top-bar.css',
 })
 export class TopBar {
     private readonly host = inject(ElementRef<HTMLElement>);
+    private readonly api = inject(NotificationApi);
+    private readonly router = inject(Router);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly refresh = new Subject<void>();
+
+    protected readonly notifications = signal<OrbitNotification[]>([]);
+    protected readonly notificationCount = signal(0);
+    protected readonly notificationError = signal(false);
+    protected readonly notificationsLoaded = signal(false);
+
+    constructor() {
+        merge(timer(0, 30_000), this.refresh).pipe(
+            switchMap(() => this.api.list().pipe(catchError(() => of(null)))),
+            takeUntilDestroyed(),
+        ).subscribe((page) => {
+            this.notificationsLoaded.set(true);
+            this.notificationError.set(page === null);
+            if (!page) return;
+            this.notificationCount.set(page.notificationCount);
+            this.notifications.set(page.items);
+        });
+    }
+
+    protected retryNotifications(): void {
+        this.refresh.next();
+    }
+
+    private resetNotifications(): void {
+        this.notifications.set([]);
+        this.refresh.next();
+    }
+
+    protected clearNotifications(): void {
+        this.api.clear().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => {
+                this.notificationCount.set(0);
+                this.resetNotifications();
+            },
+            error: () => this.notificationError.set(true),
+        });
+    }
+
+    protected openNotification(item: OrbitNotification): void {
+        this.api.delete(item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => {
+                this.notificationCount.update((count) => Math.max(0, count - 1));
+                this.resetNotifications();
+                this.closePopover();
+                if (item.taskId) void this.router.navigate(['/tasks', item.taskId]);
+                else if (item.eventId) void this.router.navigate(['/events', item.eventId]);
+            },
+            error: () => this.notificationError.set(true),
+        });
+    }
 
     protected readonly openPopover = signal<OpenPopover>(null);
 
@@ -38,6 +96,7 @@ export class TopBar {
 
     protected togglePopover(popover: Exclude<OpenPopover, null>): void {
         this.openPopover.update((current) => (current === popover ? null : popover));
+        if (popover === 'notifications' && this.openPopover() === 'notifications') this.refresh.next();
     }
 
     protected closePopover(): void {

@@ -2,6 +2,7 @@ package com.orbit.backend.repository;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,7 +14,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ReminderJobRepository extends JpaRepository<ReminderJob, UUID> {
-    Optional<ReminderJob> findByTaskIdAndStatusIn(UUID taskId, Collection<Status> statuses);
+    List<ReminderJob> findByTaskIdAndStatusIn(UUID taskId, Collection<Status> statuses);
     Optional<ReminderJob> findByEventIdAndStatusIn(UUID eventId, Collection<Status> statuses);
     boolean existsByTaskIdAndScheduledAtAndStatus(UUID taskId, Instant scheduledAt, Status status);
     boolean existsByEventIdAndScheduledAtAndStatus(UUID eventId, Instant scheduledAt, Status status);

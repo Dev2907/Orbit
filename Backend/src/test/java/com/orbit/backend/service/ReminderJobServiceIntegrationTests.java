@@ -40,18 +40,50 @@ class ReminderJobServiceIntegrationTests {
         Task task = tasks.save(new Task(calendar, user, null, "Study", null, deadline, 30, 2, false));
         reminders.syncTask(task);
         reminders.syncTask(task);
-        assertEquals(1, count("task_id", task.getId(), "PENDING"));
+        assertEquals(3, count("task_id", task.getId(), "PENDING"));
         assertEquals(deadline.minusSeconds(1800), jdbc.queryForObject(
-                "SELECT scheduled_at FROM reminder_jobs WHERE task_id = ? AND status = 'PENDING'",
+                "SELECT MIN(scheduled_at) FROM reminder_jobs WHERE task_id = ? AND status = 'PENDING'",
+                java.sql.Timestamp.class, task.getId()).toInstant());
+        assertEquals(deadline, jdbc.queryForObject(
+                "SELECT MAX(scheduled_at) FROM reminder_jobs WHERE task_id = ? AND status = 'PENDING'",
                 java.sql.Timestamp.class, task.getId()).toInstant());
 
         task.update(null, "Study", null, deadline.plusSeconds(3600), 30, 2, false);
         reminders.syncTask(task);
-        assertEquals(1, count("task_id", task.getId(), "CANCELLED"));
-        assertEquals(1, count("task_id", task.getId(), "PENDING"));
+        assertEquals(3, count("task_id", task.getId(), "CANCELLED"));
+        assertEquals(3, count("task_id", task.getId(), "PENDING"));
         taskService.setCompletion(task.getId(), true, user);
         assertEquals(0, count("task_id", task.getId(), "PENDING"));
-        assertEquals(2, count("task_id", task.getId(), "CANCELLED"));
+        assertEquals(6, count("task_id", task.getId(), "CANCELLED"));
+    }
+
+    @Test
+    void fixedTaskReminderWorksWithoutCustomLeadAndDoesNotDuplicateTenMinutes() {
+        User user = user();
+        OrbitCalendar calendar = calendar(user);
+        Instant deadline = Instant.parse("2030-01-15T15:00:00Z");
+        Task task = tasks.save(new Task(calendar, user, null, "Study", null, deadline, null, 2, false));
+        reminders.syncTask(task);
+        assertEquals(2, count("task_id", task.getId(), "PENDING"));
+        task.update(null, "Study", null, deadline, 10, 2, false);
+        reminders.syncTask(task);
+        assertEquals(2, count("task_id", task.getId(), "PENDING"));
+        task.update(null, "Study", null, null, 10, 2, false);
+        reminders.syncTask(task);
+        assertEquals(0, count("task_id", task.getId(), "PENDING"));
+    }
+
+    @Test
+    void doesNotCreateRemindersForLeadTimesAlreadyPassed() {
+        User user = user();
+        OrbitCalendar calendar = calendar(user);
+        Instant deadline = Instant.now().plusSeconds(300);
+        Task task = tasks.save(new Task(calendar, user, null, "Study", null, deadline, 30, 2, false));
+        reminders.syncTask(task);
+        assertEquals(1, count("task_id", task.getId(), "PENDING"));
+        task.update(null, "Study", null, Instant.now().minusSeconds(60), 30, 2, false);
+        reminders.syncTask(task);
+        assertEquals(0, count("task_id", task.getId(), "PENDING"));
     }
 
     @Test

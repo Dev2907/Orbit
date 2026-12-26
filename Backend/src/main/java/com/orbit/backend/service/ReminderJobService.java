@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -23,6 +25,7 @@ import com.orbit.backend.repository.TaskRepository;
 @Transactional(propagation = Propagation.MANDATORY)
 public class ReminderJobService {
     private static final List<Status> ACTIVE = List.of(Status.PENDING, Status.CLAIMED);
+    private static final int TASK_DEADLINE_REMINDER_MINUTES = 10;
 
     private final ReminderJobRepository jobs;
     private final TaskRepository tasks;
@@ -37,13 +40,39 @@ public class ReminderJobService {
     public void syncTask(Task task) {
         // Serialize changes for this source before checking for an existing job.
         tasks.lockForReminder(task.getId());
-        Instant scheduledAt = null;
-        if (task.getArchivedAt() == null && task.getDeadline() != null && task.getRemindBeforeMinutes() != null
+        Set<Instant> desired = new LinkedHashSet<>();
+        if (task.getArchivedAt() == null && task.getDeadline() != null
                 && ("OPEN".equals(task.getStatus()) || "IN_PROGRESS".equals(task.getStatus()))) {
-            scheduledAt = task.getDeadline().minusSeconds(task.getRemindBeforeMinutes() * 60L);
+            desired.add(task.getDeadline());
+            desired.add(task.getDeadline().minusSeconds(TASK_DEADLINE_REMINDER_MINUTES * 60L));
+            if (task.getRemindBeforeMinutes() != null) {
+                desired.add(task.getDeadline().minusSeconds(task.getRemindBeforeMinutes() * 60L));
+            }
         }
-        sync(task.getCalendar().getOwner().getId(), task.getId(), null, scheduledAt,
-                jobs.findByTaskIdAndStatusIn(task.getId(), ACTIVE));
+        List<ReminderJob> active = jobs.findByTaskIdAndStatusIn(task.getId(), ACTIVE);
+        boolean cancelled = false;
+        for (ReminderJob job : active) {
+            if (desired.stream().noneMatch(time -> sameTime(job.getScheduledAt(), time))) {
+                job.cancel();
+                cancelled = true;
+            }
+        }
+        if (cancelled) jobs.flush();
+        Instant now = Instant.now();
+        for (Instant time : desired) {
+            boolean exists = active.stream().anyMatch(job -> sameTime(job.getScheduledAt(), time));
+            // Do not create reminders for lead times that have already passed.
+            // Existing overdue jobs are left for the scheduler to deliver.
+            if (!exists && time.isAfter(now)
+                    && !jobs.existsByTaskIdAndScheduledAtAndStatus(task.getId(), time, Status.COMPLETED)) {
+                jobs.save(new ReminderJob(task.getCalendar().getOwner().getId(), task.getId(), null, time));
+            }
+        }
+    }
+
+    private boolean sameTime(Instant first, Instant second) {
+        // PostgreSQL stores timestamps at microsecond precision.
+        return Duration.between(first, second).abs().toNanos() < 1_000;
     }
 
     public void syncEvent(Event event) {
@@ -74,7 +103,7 @@ public class ReminderJobService {
         if (active.isPresent()) {
             ReminderJob job = active.get();
             // PostgreSQL stores timestamps at microsecond precision.
-            if (scheduledAt != null && Duration.between(job.getScheduledAt(), scheduledAt).abs().toNanos() < 1_000) {
+            if (scheduledAt != null && sameTime(job.getScheduledAt(), scheduledAt)) {
                 return;
             }
             job.cancel();
