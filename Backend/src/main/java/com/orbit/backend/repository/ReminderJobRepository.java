@@ -9,11 +9,23 @@ import java.util.UUID;
 import com.orbit.backend.entity.ReminderJob;
 import com.orbit.backend.entity.ReminderJob.Status;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ReminderJobRepository extends JpaRepository<ReminderJob, UUID> {
+    @Query("SELECT j FROM ReminderJob j WHERE j.scheduledAt <= :now AND "
+            + "(j.status = :pending OR (j.status = :claimed AND j.leaseExpiresAt <= :now)) "
+            + "ORDER BY j.scheduledAt, j.id")
+    List<ReminderJob> findDue(@Param("now") Instant now, @Param("pending") Status pending,
+            @Param("claimed") Status claimed, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT j FROM ReminderJob j WHERE j.id = :id")
+    Optional<ReminderJob> lockJob(@Param("id") UUID id);
     List<ReminderJob> findByTaskIdAndStatusIn(UUID taskId, Collection<Status> statuses);
     Optional<ReminderJob> findByEventIdAndStatusIn(UUID eventId, Collection<Status> statuses);
     boolean existsByTaskIdAndScheduledAtAndStatus(UUID taskId, Instant scheduledAt, Status status);

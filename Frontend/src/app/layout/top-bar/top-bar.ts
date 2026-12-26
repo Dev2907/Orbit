@@ -19,20 +19,33 @@ export class TopBar {
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
     private readonly refresh = new Subject<void>();
+    private knownIds: Set<string> | null = null;
+    private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
     protected readonly notifications = signal<OrbitNotification[]>([]);
     protected readonly notificationCount = signal(0);
     protected readonly notificationError = signal(false);
     protected readonly notificationsLoaded = signal(false);
+    protected readonly toast = signal<{ item: OrbitNotification; count: number } | null>(null);
 
     constructor() {
-        merge(timer(0, 30_000), this.refresh).pipe(
+        this.destroyRef.onDestroy(() => clearTimeout(this.toastTimer));
+        merge(timer(0, 5_000), this.refresh).pipe(
             switchMap(() => this.api.list().pipe(catchError(() => of(null)))),
             takeUntilDestroyed(),
         ).subscribe((page) => {
             this.notificationsLoaded.set(true);
             this.notificationError.set(page === null);
             if (!page) return;
+            const newItems = this.knownIds
+                ? page.items.filter((item) => !this.knownIds!.has(item.id))
+                : [];
+            this.knownIds = new Set(page.items.map((item) => item.id));
+            if (newItems.length) {
+                this.toast.set({ item: newItems[0], count: newItems.length });
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => this.toast.set(null), 8_000);
+            }
             this.notificationCount.set(page.notificationCount);
             this.notifications.set(page.items);
         });
@@ -60,6 +73,7 @@ export class TopBar {
     protected openNotification(item: OrbitNotification): void {
         this.api.delete(item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => {
+                if (this.toast()?.item.id === item.id) this.dismissToast();
                 this.notificationCount.update((count) => Math.max(0, count - 1));
                 this.resetNotifications();
                 this.closePopover();
@@ -68,6 +82,11 @@ export class TopBar {
             },
             error: () => this.notificationError.set(true),
         });
+    }
+
+    protected dismissToast(): void {
+        clearTimeout(this.toastTimer);
+        this.toast.set(null);
     }
 
     protected readonly openPopover = signal<OpenPopover>(null);

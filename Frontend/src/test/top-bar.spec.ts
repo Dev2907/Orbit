@@ -81,6 +81,28 @@ describe('TopBar', () => {
         expect(api.delete).toHaveBeenCalledWith('n1');
     });
 
+    it('shows a new reminder automatically without opening the bell', () => {
+        vi.useFakeTimers();
+        try {
+            const fixture = TestBed.createComponent(TopBar);
+            fixture.detectChanges();
+            vi.advanceTimersByTime(0);
+            const item = { id: 'new-1', taskId: 'task-1', eventId: null, message: 'Task reminder: Study',
+                createdAt: '2030-01-01T10:00:00Z' };
+            api.list.mockReturnValue(of({ items: [item], notificationCount: 1 }));
+            vi.advanceTimersByTime(5_000);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('.notification-badge').textContent.trim()).toBe('1');
+            expect(fixture.nativeElement.querySelector('.notification-toast').textContent).toContain('Study');
+            vi.advanceTimersByTime(8_000);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('.notification-toast')).toBeNull();
+            fixture.destroy();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('shows the search input without storing or submitting its query yet', () => {
         const fixture = TestBed.createComponent(TopBar);
         fixture.detectChanges();

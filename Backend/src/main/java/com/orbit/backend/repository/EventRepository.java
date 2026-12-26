@@ -20,7 +20,7 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM Event e WHERE e.id = :id")
-    Event lockForReminder(@Param("id") UUID id);
+    java.util.Optional<Event> lockForReminder(@Param("id") UUID id);
 
     @Query("SELECT e FROM Event e WHERE e.calendar.owner.id = :ownerId AND e.archivedAt IS NULL "
             + "AND e.startsAt < :end AND e.endsAt >= :start ORDER BY e.startsAt ASC, e.id ASC")

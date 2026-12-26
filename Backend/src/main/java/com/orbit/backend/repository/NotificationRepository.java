@@ -10,6 +10,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
+    @Modifying
+    @Query(value = """
+            INSERT INTO notifications (user_id, reminder_job_id, task_id, event_id, message)
+            VALUES (:userId, :jobId, :taskId, :eventId, :message)
+            ON CONFLICT (reminder_job_id) DO NOTHING
+            """, nativeQuery = true)
+    void insertReminder(@Param("userId") UUID userId, @Param("jobId") UUID jobId,
+            @Param("taskId") UUID taskId, @Param("eventId") UUID eventId, @Param("message") String message);
     List<Notification> findByUserIdOrderByCreatedAtDescIdDesc(UUID userId);
 
     @Modifying

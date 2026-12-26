@@ -328,3 +328,24 @@
     width: 70px;
   }
 }
+.notification-toast {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 100;
+    display: flex;
+    gap: 12px;
+    width: min(340px, calc(100vw - 32px));
+    padding: 16px;
+    border: 1px solid #36516c;
+    border-radius: 12px;
+    background: #182638;
+    color: #e4edf8;
+    box-shadow: 0 8px 24px #0005;
+}
+
+.toast-content { display: flex; flex: 1; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.toast-content strong { color: #83c1ff; }
+.toast-open, .toast-dismiss { border: 0; background: transparent; color: #83c1ff; cursor: pointer; }
+.toast-open { align-self: flex-start; padding: 2px 0; font-size: 13px; }
+.toast-dismiss { align-self: flex-start; font-size: 22px; line-height: 1; }

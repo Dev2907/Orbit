@@ -84,3 +84,14 @@
         </div>
     </div>
 </div>
+
+@if (toast(); as current) {
+    <div class="notification-toast" role="status" aria-live="polite">
+        <div class="toast-content">
+            <strong>{{ current.count > 1 ? current.count + ' new reminders' : 'New reminder' }}</strong>
+            <span>{{ current.item.message }}</span>
+            <button type="button" class="toast-open" (click)="openNotification(current.item)">Open reminder</button>
+        </div>
+        <button type="button" class="toast-dismiss" aria-label="Dismiss reminder alert" (click)="dismissToast()">×</button>
+    </div>
+}

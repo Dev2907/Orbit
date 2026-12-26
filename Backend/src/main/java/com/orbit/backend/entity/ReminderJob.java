@@ -80,6 +80,19 @@ public class ReminderJob {
         return scheduledAt;
     }
 
+    public UUID getId() { return id; }
+    public UUID getUserId() { return userId; }
+    public UUID getTaskId() { return taskId; }
+    public UUID getEventId() { return eventId; }
+    public Status getStatus() { return status; }
+    public Instant getLeaseExpiresAt() { return leaseExpiresAt; }
+
+    public void complete() {
+        status = Status.COMPLETED;
+        leaseExpiresAt = null;
+        leaseToken = null;
+    }
+
     public void cancel() {
         status = Status.CANCELLED;
         leaseExpiresAt = null;

@@ -19,7 +19,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Task t WHERE t.id = :id")
-    Task lockForReminder(@Param("id") UUID id);
+    java.util.Optional<Task> lockForReminder(@Param("id") UUID id);
 
     @Query("SELECT t FROM Task t WHERE t.calendar.owner.id = :ownerId AND t.archivedAt IS NULL "
             + "AND t.deadline >= :start AND t.deadline < :end ORDER BY t.deadline ASC, t.id ASC")
